@@ -7869,7 +7869,7 @@ A avalia\c{c}\~{a}o do artefato foi dividida em quatro experimentos controlados:
     }
 
     // Cópia dos dados gravada pelo scripts/sync_sheet.py (reserva para quando a leitura ao vivo falhar)
-window.PI2_BAKED_AT = "28/11/2026 às 22:50";
+window.PI2_BAKED_AT = "29/11/2026 às 14:24";
     const projectsData = [
   {
     "id": 1,
@@ -7916,7 +7916,7 @@ window.PI2_BAKED_AT = "28/11/2026 às 22:50";
     "id": 2,
     "title": "JifTV Streaming Ataptativo",
     "team": "Rodrigo, Eluney, João, Anderson",
-    "objective": "[OBJETIVO GERAL]\nTransmitir os jogos do IFSC via Streaming Adaptativo em tempo real e organizar uma estrutura online para catalogação e armazenamento dos vídeos dos jogos, tendo como público-alvo estudantes e demais interessados em assistir e acompanhar os jogos escolares.\n\n[OBJETIVOS ESPECÍFICOS]\n- [D1] \n- [D2] \n- [D3] \n- [D4]",
+    "objective": "[OBJETIVO GERAL]\nDesenvolver uma plataforma para transmissão dos jogos esportivos do IFSC via Streaming Adaptativo em tempo real e organizar uma estrutura online para catalogação e armazenamento dos vídeos dos jogos, tendo como público-alvo estudantes e demais interessados em assistir e acompanhar os jogos escolares.\n\n[OBJETIVOS ESPECÍFICOS]\n- [D1] Identificar as necessidades para a transmissão ao vivo de eventos esportivos escolares, levantar requisitos funcionais e não funcionais, e analisar trabalhos relacionados a streaming adaptativo e tecnologias de transmissão de vídeo.\n- [D2] Modelar a arquitetura do sistema e definir o fluxo de transmissão, desde a captura do vídeo até sua distribuição aos espectadores, especificando os protocolos, os componentes do servidor e as tecnologias de reprodução.\n- [D3] Implementar o protótipo de transmissão adaptativa utilizando Docker, Nginx e FFmpeg, configurando o recebimento do vídeo, a geração de diferentes qualidades e a distribuição por meio dos protocolos HLS e DASH.\n- [D4] Validar o funcionamento do protótipo em rede local, realizando testes de transmissão e reprodução em navegador, verificando a disponibilidade das diferentes qualidades de vídeo e o funcionamento da adaptação da qualidade durante a transmissão.",
     "github": "https://github.com/yaurodzz/Jiftv-StreamingAdaptativo.git",
     "relatorio": "https://www.overleaf.com/read/sqgywbjdszds#3c775a",
     "overleaf": "https://www.overleaf.com/read/sqgywbjdszds#3c775a",
@@ -8274,35 +8274,36 @@ window.PI2_BAKED_AT = "28/11/2026 às 22:50";
     "id": 10,
     "title": "ChatBot de Atendimento virtual: Secretaria Acadêmica",
     "team": "Cauã, Enzo, Ariane",
-    "objective": "",
+    "objective": "[OBJETIVO GERAL]\nDesenvolver um chatbot com contexto enriquecido por RAG que atenda as duvidas dos discentes em relação ao IFSC, documentar o metodologia usada e disponibilizar gratuitamente, permitindo que outros projetos e forks possam usar como base a nossa pesquisa.\n\n[OBJETIVOS ESPECÍFICOS]\n- [D1] Estruturar a metodologia que será usada no projeto, quais ferramentas serão usadas e como elas serão aplicadas.\n- [D2] Estruturar um servidor sem interface gráfica de testes, onde as ferramentas usadas serão configuradas e aplicadas.\n- [D3] Implementação da tecnologia RAG no projeto, recolher arquivos.md com informações sobre o câmpus e aplicalas no servidor de testes, configurar os modelos/agentes para que funcionem com o RAG e refinar a configuração dos mesmo.\n- [D4] Fazer a documentação da metodologia do projeto e disponibilzar os processos de confecção do mesmo. testar o funcionamento, fazer experimentos e documentar os resultados.",
     "github": "https://github.com/Ary-u/IFSC-chatbot",
     "relatorio": "PENDENTE",
     "overleaf": "https://pt.overleaf.com/read/prjxfzftqqgc#ab94e4",
     "overleafStatus": "ok",
     "canva": "https://canva.link/uznnsrssl7qdjm5",
     "pitch": "",
-    "relatedWorks": "PENDENTE",
+    "relatedWorks": "https://ojs.projecaoedocencia.com.br/index.php/Projecao3/article/view/3056  Publicado\n03-08-2026 \n\nhttps://congressos.ifsp.edu.br/conict/article/view/1266 Publicado: abr. 1, 2026\n\nhttps://repositorio.unipampa.edu.br/server/api/core/bitstreams/f138a0a9-cd53-409c-99e6-54ae076d6d84/content Publicado: 21/03/2022",
     "techs": [
-      "GIT HUB",
-      "LATEX",
-      "PYTORCH",
-      "LMSTUDIO",
-      "PYTHON"
+      "Motor: ollama",
+      "Modelos: Qwen2.5:7b",
+      "BGE-M3",
+      "Interface: Open-WebUi. Ferramentas extras: Docker",
+      "github",
+      "arch-linux"
     ],
-    "techsRaw": "GIT HUB\nLATEX\nPYTORCH\nLMSTUDIO\nPYTHON",
-    "advances": "ESTRUTURAÇÃO INICIAL DA METODOLOGIA\nDETERMINAÇÃO DAS METAS INICIAIS\nACESSO À SALA DE PESQUISA",
-    "nextSteps": "COLOCAR EM PRÁTICA A METODOLOGIA\nTESTAR FERRAMENTAS ESPECÍFICAS \nORGANIZAÇÃO DA DOCUMENTAÇÃO NO GIT HUB\nREFINAR A DIVISÃO DE PAPÉIS DA EQUIPE",
-    "difficulties": "DETERMINAR A FUNÇÃO DE CADA MEMBRO DA EQUIPE DE ACORDO COM AS APTIDÕES TÉCNICAS\nATRIBUIÇÃO DE TAREFAS PARA UMA COLEGA QUE TRABALHA NO HORÁRIO DA AULA\nRESTRIÇÃ0 DE TEMPO PARA EXECUÇÃO DEVIDO À LIMITAÇÃO DE HORÁRIO NA SALA DE PESQUISA",
+    "techsRaw": "Motor: ollama; Modelos: Qwen2.5:7b, BGE-M3; Interface: Open-WebUi. Ferramentas extras: Docker, github, arch-linux.",
+    "advances": "[29/11] Estruturação básica do RAG: Foram gerados 72 arquivos.md a partir de um script.py (crawler), que recolhe as informações a partir das páginas HTML do site IFSC câmpus garopaba, esse arquivo já foi implementado e configurado no ChatBot a partir das ferramentas que o Open-WebUi oferece.\n\nConsiderações: os arquivos estão com informação extra (como questoẽs especificas de linguagens de marcação) e que não são necessárias para o modelo, isso acaba gerando um atraso na resposta e perca de desempenho.\n[29/11] As ferramentas definidas na estruturação metodológica foram implementadas no servidor de testes e já estão funcionando. O motor ollama foi implementado no servidor e já está com suas LLMs configuradas e instaladas, A interface Open-WebUi já foi implementada via docker e está funcional e configurada/ajustada para o Servidor.",
+    "nextSteps": "Estruturar a documentação RAG para o contexto enriquecido do ChatBot.",
+    "difficulties": "Criar uma estrutura RAG que seja rica em informações sobre o IFSC, mas que ao mesmo tempo seja leve e reduzida para não afetar o desempenho do ChatBot.",
     "observations": "",
     "experiments": {
-      "exp1": "PENDENTE",
-      "exp2": "Protótipo: Estruturar uma API básica para acessar o servidor da rede local do LM studio.",
+      "exp1": "Será testado o desempenho do servidor de testes (Ryzen 5700g, 16gb RAM) rodando os modelos (LLM) necessários para o chatbot.",
+      "exp2": "Será testado o desempenho do Chatbot e seus LLMs (qwen2.5:7b, BGE-M3).",
       "exp3": "PENDENTE",
       "exp4": "PENDENTE"
     },
     "experimentResults": {
-      "exp1": "",
-      "exp2": "",
+      "exp1": "Uso do processador: em média 75%, a 2.4Ghz.\nNúcleos em desempenho máximo: 12/16.\nTemperatura do processador: máximo de 95 graus celcios.\n\nConsiderações: No servidor de testes, o processador está sofrendo com Thermal throttling, não consefuindo atingir o desmpenho máximo. Os testes foram feitos com um usuário usando o agente LLM de forma pesada.",
+      "exp2": "response_token/s: 5 (136 tokens em 27,18s)\nload_duration: 1,78s\nprompt_eval_count: 6.434 tokens em 8,74s\n\nConsiderações: Os modelos LLM estão tendo problemas com a leitura dos arquivos em RAG por estarem mal configurados (devera ser corrigido), sobrecarregando o sistema e piorando significativamente o desempenho geral.",
       "exp3": "",
       "exp4": ""
     },
