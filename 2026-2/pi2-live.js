@@ -1614,10 +1614,11 @@ function linhasParaProjetos(linhas) {
   function vagaApresentacaoProjeto(projId) {
     var q = PI2.apresentacoes;
     if (!q) return null;
+    var slidesUrl = urlSegura((q.slidesPorProjeto && q.slidesPorProjeto[String(projId)]) || '');
     if (q.video && Number(q.video.projeto) === Number(projId)) {
       var pv = String(q.video.prazo || '').split('-');
       var dataV = pv.length === 3 ? (pv[2] + '/' + pv[1]) : String(q.video.prazo || '');
-      return { tipo: 'video', texto: 'Vídeo (' + dataV + ')', rotulo: 'Vídeo gravado até ' + dataV };
+      return { tipo: 'video', texto: 'Vídeo (' + dataV + ')', rotulo: 'Vídeo gravado até ' + dataV, slides: slidesUrl };
     }
     var achada = null;
     (q.dias || []).forEach(function (d) {
@@ -1632,11 +1633,15 @@ function linhasParaProjetos(linhas) {
             dataCurta: dataCurta,
             ordem: v.ordem,
             texto: dataCurta + ' · ' + v.ordem + 'ª',
-            rotulo: v.ordem + 'ª apresentação · ' + d.rotulo
+            rotulo: v.ordem + 'ª apresentação · ' + d.rotulo,
+            slides: urlSegura(v.slides || slidesUrl)
           };
         }
       });
     });
+    if (!achada && slidesUrl) {
+      return { tipo: 'sem_vaga', texto: 'Sem vaga', rotulo: 'Sem vaga marcada', slides: slidesUrl };
+    }
     return achada;
   }
 

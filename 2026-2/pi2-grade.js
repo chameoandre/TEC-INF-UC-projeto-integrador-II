@@ -608,6 +608,9 @@
                 '<span style="font-size:0.8rem;color:var(--text-muted);"><i class="fa-solid fa-users" style="color:var(--accent-blue);"></i> ' + esc(meu.projeto.team) + '</span>' +
               '</div>' +
               '<div style="display:flex;gap:0.6rem;align-items:center;flex-wrap:wrap;">' +
+                '<button type="button" class="btn btn-outline" onclick="PI2.abrirModalSlidesApresentacao && PI2.abrirModalSlidesApresentacao(' + meu.projeto.id + ')" style="border-color:var(--accent-purple,#a855f7);color:var(--accent-purple,#a855f7);font-size:0.8rem;padding:0.45rem 0.85rem;">' +
+                  '<i class="fa-solid fa-display"></i> ' + (meu.vagaApr && meu.vagaApr.slides ? 'Trocar Slides da Banca' : 'Enviar Slides da Banca') +
+                '</button>' +
                 '<button type="button" class="btn btn-primary" onclick="PI2.abrirModalSubmissaoCotb(' + meu.projeto.id + ')" style="background:var(--ifsc-green);color:#fff;font-size:0.8rem;padding:0.45rem 0.85rem;">' +
                   '<i class="fa-solid fa-paper-plane"></i> ' + (meu.cotb.enviado ? 'Ver/Editar Submissão COTB (#' + esc(meu.cotb.idJems) + ')' : 'Registrar Submissão COTB (JEMS)') +
                 '</button>' +
@@ -681,15 +684,18 @@
                 }).join('');
 
                 // Coluna N2 Apresentação
+                var slLink = (item.vagaApr && item.vagaApr.slides)
+                  ? '<div style="margin-top:0.2rem;"><a href="' + esc(item.vagaApr.slides) + '" target="_blank" rel="noopener" class="pi2-apr-slides" style="font-size:0.68rem;padding:0.12rem 0.42rem;" title="Abrir slides da apresentação"><i class="fa-solid fa-play"></i> Slides</a></div>'
+                  : '';
                 var colApr = '';
                 if (c.notas.apresentacao !== null) {
                   colApr = '<div title="' + esc(crit.apresentacao_obs || (item.vagaApr ? item.vagaApr.rotulo : '')) + '">' +
-                    badgeNotaMini(c.notas.apresentacao, item.vagaApr ? esc(item.vagaApr.texto) : '✔️ Banca') + '</div>';
-                } else if (item.vagaApr) {
-                  colApr = '<span class="status-tag" style="font-size:0.69rem;padding:0.2rem 0.45rem;background:rgba(168,85,247,0.14);color:var(--accent-purple,#a855f7);border:1px solid rgba(168,85,247,0.35);white-space:nowrap;" title="' + esc(item.vagaApr.rotulo) + '">' +
-                    '<i class="fa-solid ' + (item.vagaApr.tipo === 'video' ? 'fa-video' : 'fa-calendar-day') + '"></i> ' + esc(item.vagaApr.texto) + '</span>';
+                    badgeNotaMini(c.notas.apresentacao, item.vagaApr && item.vagaApr.tipo !== 'sem_vaga' ? esc(item.vagaApr.texto) : '✔️ Banca') + slLink + '</div>';
+                } else if (item.vagaApr && item.vagaApr.tipo !== 'sem_vaga') {
+                  colApr = '<div><span class="status-tag" style="font-size:0.69rem;padding:0.2rem 0.45rem;background:rgba(168,85,247,0.14);color:var(--accent-purple,#a855f7);border:1px solid rgba(168,85,247,0.35);white-space:nowrap;" title="' + esc(item.vagaApr.rotulo) + '">' +
+                    '<i class="fa-solid ' + (item.vagaApr.tipo === 'video' ? 'fa-video' : 'fa-calendar-day') + '"></i> ' + esc(item.vagaApr.texto) + '</span>' + slLink + '</div>';
                 } else {
-                  colApr = '<span style="font-size:0.72rem;color:var(--text-dim);">⏳ Sem vaga</span>';
+                  colApr = '<div><span style="font-size:0.72rem;color:var(--text-dim);">⏳ Sem vaga</span>' + slLink + '</div>';
                 }
 
                 // Coluna N3 COTB / JEMS
@@ -934,7 +940,11 @@
               '</select>' +
             '</div>' +
             '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;margin-bottom:0.85rem;font-size:0.82rem;color:var(--text-muted);">' +
-              '<span><i class="fa-regular fa-calendar" style="color:var(--accent-purple,#a855f7);"></i> <strong>Agendamento:</strong> ' + (vagaApr ? esc(vagaApr.rotulo) : 'Ainda sem vaga marcada') + '</span>' +
+              '<span style="display:inline-flex;align-items:center;gap:0.5rem;flex-wrap:wrap;"><i class="fa-regular fa-calendar" style="color:var(--accent-purple,#a855f7);"></i> <strong>Agendamento:</strong> ' + (vagaApr && vagaApr.tipo !== 'sem_vaga' ? esc(vagaApr.rotulo) : 'Ainda sem vaga marcada') +
+                (vagaApr && vagaApr.slides
+                  ? ' <a href="' + esc(vagaApr.slides) + '" target="_blank" rel="noopener" class="pi2-apr-slides"><i class="fa-solid fa-play"></i> Abrir Slides da Equipe</a>'
+                  : ' <button type="button" class="pi2-btn mini" onclick="PI2.abrirModalSlidesApresentacao && PI2.abrirModalSlidesApresentacao(' + projId + ')"><i class="fa-solid fa-display"></i> Cadastrar slides</button>') +
+              '</span>' +
               '<button type="button" class="btn btn-outline" id="pi2-btn-calc-n2" style="font-size:0.74rem;padding:0.25rem 0.6rem;color:var(--accent-purple,#a855f7);border-color:rgba(168,85,247,0.45);"><i class="fa-solid fa-calculator"></i> Calcular N2 (2,5 pts por critério)</button>' +
             '</div>' +
             '<div class="pi2-checklist-grid" style="margin-bottom:0.85rem;">' +

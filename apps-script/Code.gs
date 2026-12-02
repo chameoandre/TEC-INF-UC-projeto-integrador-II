@@ -58,7 +58,7 @@ var CAB_REGISTROS = ['id', 'data', 'projeto', 'email', 'autor', 'tipo', 'texto',
 var CAB_ALTERACOES = ['data', 'projeto', 'email', 'autor', 'campo', 'valor_anterior', 'valor_novo'];
 var CAB_AVALIACOES = ['id', 'atualizado_em', 'projeto', 'tipo', 'nota', 'status', 'criterios', 'parecer', 'avaliador'];
 var CAB_DEMANDAS = ['id', 'data', 'projeto', 'titulo', 'descricao', 'prazo', 'criado_por', 'status', 'concluida_em', 'evidencia', 'concluida_por', 'pontos', 'criterios'];
-var CAB_APRESENTACOES = ['vaga', 'projeto', 'email', 'autor', 'data'];
+var CAB_APRESENTACOES = ['vaga', 'projeto', 'email', 'autor', 'data', 'slides'];
 var CAB_PARES_SEMESTRE = ['projeto', 'avaliador_email', 'avaliador_nome', 'avaliado_nome', 'nota', 'comentario', 'data'];
 var PESOS_GRADE_PADRAO = { cotb: 30, apresentacao: 30, projeto: 20, pontualidade: 10, participacao: 10 };
 
@@ -193,6 +193,7 @@ function doPost(e) {
       excluirRecado: function(usuario, req) { return excluirRecado_(req.id, usuario); },
       inscreverApresentacao: inscreverApresentacao_,
       cancelarApresentacao: cancelarApresentacao_,
+      salvarSlidesApresentacao: salvarSlidesApresentacao_,
       registrarCotb: registrarCotb_,
       salvarPesosGrade: salvarPesosGrade_,
       alternarParesSemestre: alternarParesSemestre_,
@@ -683,24 +684,43 @@ function inscricoesAbertas_() {
 
 function lerApresentacoes_() {
   return lerAba_(abaNotas_('apresentacoes', CAB_APRESENTACOES)).map(function (l, i) {
-    return { linha: i + 2, vaga: String(l.vaga), projeto: Number(l.projeto), email: String(l.email || ''), autor: String(l.autor || ''), data: String(l.data || '') };
-  }).filter(function (l) { return l.vaga && l.projeto; });
+    return {
+      linha: i + 2,
+      vaga: String(l.vaga || ''),
+      projeto: Number(l.projeto),
+      email: String(l.email || ''),
+      autor: String(l.autor || ''),
+      data: String(l.data || ''),
+      slides: String(l.slides || '').trim()
+    };
+  }).filter(function (l) { return l.projeto; });
 }
 
 function quadroApresentacoes_() {
   var porVaga = {};
-  lerApresentacoes_().forEach(function (l) { porVaga[l.vaga] = l; });
+  var slidesPorProjeto = {};
+  lerApresentacoes_().forEach(function (l) {
+    if (l.vaga && l.vaga !== 'SEM_VAGA' && l.vaga !== 'VIDEO') porVaga[l.vaga] = l;
+    if (l.slides) slidesPorProjeto[String(l.projeto)] = l.slides;
+  });
   return {
     prazo: APRESENTACOES.PRAZO_INSCRICAO,
     aberta: inscricoesAbertas_(),
     duracaoMin: APRESENTACOES.DURACAO_MIN,
     projetos: APRESENTACOES.PROJETOS,
     video: APRESENTACOES.VIDEO,
+    slidesPorProjeto: slidesPorProjeto,
     dias: APRESENTACOES.DIAS.map(function (d) {
       var vagas = [];
       for (var i = 1; i <= APRESENTACOES.VAGAS_POR_DIA; i++) {
         var id = d.id + '-' + i, l = porVaga[id];
-        vagas.push({ id: id, ordem: i, projeto: l ? l.projeto : null, inscritoEm: l ? l.data : '' });
+        vagas.push({
+          id: id,
+          ordem: i,
+          projeto: l ? l.projeto : null,
+          inscritoEm: l ? l.data : '',
+          slides: l ? (l.slides || slidesPorProjeto[String(l.projeto)] || '') : ''
+        });
       }
       return { id: d.id, data: d.data, rotulo: d.rotulo, vagas: vagas };
     })
@@ -733,8 +753,9 @@ function inscreverApresentacao_(usuario, req) {
     if (ocupante && ocupante.projeto !== projeto) {
       throw new Error('Esta vaga acabou de ser ocupada pelo grupo #' + ocupante.projeto + '. Escolha outra.');
     }
-    var linha = [vaga, String(projeto), usuario.email, usuario.nome, new Date().toISOString()];
     var doGrupo = atuais.filter(function (l) { return l.projeto === projeto; })[0];
+    var slidesAtual = doGrupo ? (doGrupo.slides || '') : '';
+    var linha = [vaga, String(projeto), usuario.email, usuario.nome, new Date().toISOString(), seguro_(slidesAtual)];
     if (doGrupo) aba.getRange(doGrupo.linha, 1, 1, CAB_APRESENTACOES.length).setValues([linha]);
     else aba.appendRow(linha);
     return { apresentacoes: quadroApresentacoes_(), vaga: vaga, projeto: projeto };
@@ -746,8 +767,42 @@ function cancelarApresentacao_(usuario, req) {
   return comTrava_(function () {
     var aba = abaNotas_('apresentacoes', CAB_APRESENTACOES);
     var doGrupo = lerApresentacoes_().filter(function (l) { return l.projeto === projeto; })[0];
-    if (doGrupo) aba.deleteRow(doGrupo.linha);
+    if (doGrupo) {
+      if (doGrupo.slides) {
+        aba.getRange(doGrupo.linha, 1).setValue('SEM_VAGA');
+      } else {
+        aba.deleteRow(doGrupo.linha);
+      }
+    }
     return { apresentacoes: quadroApresentacoes_(), projeto: projeto };
+  });
+}
+
+/** Salva ou atualiza o link dos slides (ou vídeo do #11) da apresentação final, permitido mesmo após o prazo das vagas. */
+function salvarSlidesApresentacao_(usuario, req) {
+  var projeto = Number(req.projeto);
+  if (!projeto && usuario.papel !== 'docente' && usuario.projetos && usuario.projetos.length === 1) {
+    projeto = Number(usuario.projetos[0]);
+  }
+  if (!projeto || isNaN(projeto)) throw new Error('Informe o grupo.');
+  var todosValidos = APRESENTACOES.PROJETOS.concat([APRESENTACOES.VIDEO.projeto]);
+  if (todosValidos.indexOf(projeto) < 0) throw new Error('Projeto inválido.');
+  exigirEdicao_(usuario, projeto);
+  if (usuario.papel !== 'docente') limitar_(usuario);
+
+  var slides = url_(req.slides || '', 'link dos slides', true);
+  return comTrava_(function () {
+    var aba = abaNotas_('apresentacoes', CAB_APRESENTACOES);
+    var atuais = lerApresentacoes_();
+    var doGrupo = atuais.filter(function (l) { return l.projeto === projeto; })[0];
+    var agora = new Date().toISOString();
+    if (doGrupo) {
+      aba.getRange(doGrupo.linha, 6).setValue(seguro_(slides));
+    } else {
+      var vagaPadrao = projeto === APRESENTACOES.VIDEO.projeto ? 'VIDEO' : 'SEM_VAGA';
+      aba.appendRow([vagaPadrao, String(projeto), usuario.email, usuario.nome, agora, seguro_(slides)]);
+    }
+    return { apresentacoes: quadroApresentacoes_(), projeto: projeto, slides: slides };
   });
 }
 
