@@ -63,23 +63,34 @@
       participacao: parseNota(crit.participacao_nota)
     };
     var chaves = ['projeto', 'apresentacao', 'cotb', 'pontualidade', 'participacao'];
-    var soma = 0, pesoUsado = 0, preenchidos = 0, ativos = 0;
+    var soma = 0, pesoUsado = 0, pesoTotal = 0, preenchidos = 0, ativos = 0;
     chaves.forEach(function (k) {
       var pk = Number(w[k]) || 0;
-      if (pk > 0) ativos++;
+      if (pk > 0) {
+        ativos++;
+        pesoTotal += pk;
+      }
       if (pk > 0 && notas[k] !== null) {
         soma += notas[k] * pk;
         pesoUsado += pk;
         preenchidos++;
       }
     });
+    // Nota ponderada real acumulada sobre 100% (ex.: N1=10 com peso 20% = 2,0 de 10,0 possíveis).
+    var acumulada = (pesoTotal > 0 && preenchidos > 0) ? Math.round(((soma / pesoTotal) + 1e-9) * 10) / 10 : null;
+    // Projeção proporcional caso o grupo mantenha o mesmo aproveitamento nos demais blocos.
+    var projecao = pesoUsado > 0 ? Math.round(((soma / pesoUsado) + 1e-9) * 10) / 10 : null;
+    var maxAvaliado = pesoTotal > 0 ? Math.round(((pesoUsado / pesoTotal) * 10 + 1e-9) * 10) / 10 : 0;
     return {
       notas: notas,
-      final: pesoUsado > 0 ? Math.round(((soma / pesoUsado) + 1e-9) * 10) / 10 : null,
+      final: acumulada,
+      projecao: projecao,
+      maxAvaliado: maxAvaliado,
       parcial: preenchidos > 0 && preenchidos < ativos,
       preenchidos: preenchidos,
       ativos: ativos,
-      pesoUsado: pesoUsado
+      pesoUsado: pesoUsado,
+      pesoTotal: pesoTotal
     };
   }
 
@@ -87,6 +98,10 @@
     var raw = String((proj && proj.team) || '').trim();
     if (!raw) return [];
     return raw.split(/[,;\n]+|\s+e\s+/i).map(function (s) { return s.trim(); }).filter(function (s) { return s.length > 1; });
+  }
+
+  function ehIndividualProj(proj) {
+    return !!(proj && (proj.isDomiciliar || Number(proj.id) === 11 || integrantes(proj).length === 1));
   }
 
   function cotbDoProjeto(proj) {
@@ -248,6 +263,7 @@
       }
       var dadas = (res && res.dadas) || {};
       var comentario = (res && res.comentario) || '';
+      var indiv = ehIndividualProj(proj);
 
       var linhas = membros.map(function (nome, idx) {
         var val = (dadas[nome] !== undefined && dadas[nome] !== null) ? String(dadas[nome]).replace('.', ',') : '';
@@ -260,27 +276,29 @@
       }).join('');
 
       var html =
-        i.cabecalho('Avaliação de Participação — Grupo #' + dd(projId), esc(proj.title)) +
+        i.cabecalho((indiv ? 'Autoavaliação de Participação — Projeto #' : 'Avaliação de Participação — Grupo #') + dd(projId), esc(proj.title)) +
         '<div style="background:rgba(14,165,233,0.1);border:1px solid rgba(14,165,233,0.3);border-radius:8px;padding:0.7rem 0.9rem;margin-bottom:0.9rem;font-size:0.82rem;color:var(--text-main);line-height:1.45;">' +
           '<i class="fa-solid fa-shield-halved" style="color:var(--accent-cyan);"></i> ' +
-          '<strong>Sigilo garantido:</strong> atribua uma nota de <strong>0 a 10</strong> para a sua própria participação e para cada colega do grupo ao longo do semestre. Apenas os professores orientadores têm acesso às respostas individuais.' +
+          (indiv
+            ? '<strong>Projeto individual:</strong> atribua uma nota de <strong>0 a 10</strong> para a sua dedicação, autonomia e constância nas entregas ao longo do semestre. Apenas os professores orientadores visualizam esta resposta.'
+            : '<strong>Sigilo garantido:</strong> atribua uma nota de <strong>0 a 10</strong> para a sua própria participação e para cada colega do grupo ao longo do semestre. Apenas os professores orientadores têm acesso às respostas individuais.') +
         '</div>' +
-        (res && res.respondido ? '<div style="font-size:0.8rem;color:var(--ifsc-green-light);margin-bottom:0.75rem;"><i class="fa-solid fa-circle-check"></i> Você já enviou sua avaliação — pode atualizar abaixo se necessário enquanto estiver aberta.</div>' : '') +
+        (res && res.respondido ? '<div style="font-size:0.8rem;color:var(--ifsc-green-light);margin-bottom:0.75rem;"><i class="fa-solid fa-circle-check"></i> Você já enviou sua ' + (indiv ? 'autoavaliação' : 'avaliação') + ' — pode atualizar abaixo se necessário enquanto estiver aberta.</div>' : '') +
         '<form id="pi2-form-pares" class="pi2-form">' +
           '<div class="pi2-table-wrap" style="margin-bottom:0.85rem;">' +
             '<table class="pi2-table" style="font-size:0.88rem;">' +
-              '<thead><tr><th>Integrante do Grupo</th><th style="text-align:center;">Participação (0 a 10)</th></tr></thead>' +
+              '<thead><tr><th>' + (indiv ? 'Estudante' : 'Integrante do Grupo') + '</th><th style="text-align:center;">' + (indiv ? 'Autoavaliação (0 a 10)' : 'Participação (0 a 10)') + '</th></tr></thead>' +
               '<tbody>' + linhas + '</tbody>' +
             '</table>' +
           '</div>' +
           '<div class="pi2-field">' +
-            '<label for="pi2-pares-coment">Comentário sobre a divisão de tarefas (opcional, sigiloso para os docentes)</label>' +
-            '<textarea id="pi2-pares-coment" rows="3" placeholder="Ex.: descreva brevemente o que você desenvolveu e como foi a colaboração da equipe...">' + esc(comentario) + '</textarea>' +
+            '<label for="pi2-pares-coment">' + (indiv ? 'Relato sobre seu processo e autonomia (opcional, visível aos docentes)' : 'Comentário sobre a divisão de tarefas (opcional, sigiloso para os docentes)') + '</label>' +
+            '<textarea id="pi2-pares-coment" rows="3" placeholder="' + (indiv ? 'Ex.: conte brevemente os principais marcos concluídos, desafios superados e sua dedicação ao projeto...' : 'Ex.: descreva brevemente o que você desenvolveu e como foi a colaboração da equipe...') + '">' + esc(comentario) + '</textarea>' +
           '</div>' +
           '<div class="pi2-erro" role="alert"></div>' +
           '<div class="pi2-actions">' +
             '<button type="button" class="pi2-btn" onclick="PI2.fecharModal()">Cancelar</button>' +
-            '<button type="submit" class="pi2-btn primario"><i class="fa-solid fa-floppy-disk"></i> Enviar Avaliação Sigilosa</button>' +
+            '<button type="submit" class="pi2-btn primario"><i class="fa-solid fa-floppy-disk"></i> ' + (indiv ? 'Enviar Autoavaliação' : 'Enviar Avaliação Sigilosa') + '</button>' +
           '</div>' +
         '</form>';
 
@@ -588,24 +606,26 @@
             '</div>' +
             '<div class="pi2-legenda-item">' +
               '<div class="pi2-legenda-tit"><span class="pi2-legenda-dot" style="background:var(--ifsc-green-light);"></span>N5 · Participação &amp; Pares (' + w.participacao + '%)</div>' +
-              '<p>Engajamento colaborativo do grupo e contribuição individual, combinando acompanhamento docente com a avaliação sigilosa entre os integrantes da equipe.</p>' +
+              '<p>Engajamento colaborativo do grupo com avaliação sigilosa entre colegas. Em projetos individuais (#07 e #11), funciona como <strong>Autoavaliação &amp; Autonomia</strong>.</p>' +
             '</div>' +
           '</div>' +
           '<div class="pi2-legenda-simbolos">' +
             '<span><strong>Degraus:</strong> <span class="pi2-deg-badge conforme" style="font-size:0.65rem;padding:0.05rem 0.3rem;">D1✓</span> Conforme · <span class="pi2-deg-badge ajustar" style="font-size:0.65rem;padding:0.05rem 0.3rem;">D2!</span> Ajustar · <span class="pi2-deg-badge ausente" style="font-size:0.65rem;padding:0.05rem 0.3rem;">D3×</span> Ausente</span>' +
-            '<span><strong>Símbolos:</strong> <span class="pi2-jems-pill" style="cursor:default;"><i class="fa-solid fa-file-circle-check"></i> #ID</span> Recibo JEMS clicável · <strong>Parcial X/5</strong> = média apenas dos blocos já lançados · <strong>Final ✓</strong> = todos os 5 blocos fechados · <strong style="color:var(--ifsc-green-light);">≥ 7,0</strong> aprovado / <strong style="color:var(--accent-amber);">&lt; 7,0</strong> atenção</span>' +
+            '<span><strong>Cálculo Ponderado:</strong> A <strong>Nota Final</strong> soma o peso real de cada bloco sobre 100% (ex.: N1 = 10,0 com peso 20% acumula <strong>2,0 de 2,0 pts</strong> já avaliados; ao lançar N2, N3, N4 e N5 fecha em 10,0). · <span class="pi2-jems-pill" style="cursor:default;"><i class="fa-solid fa-file-circle-check"></i> #ID</span> Recibo JEMS clicável · <strong style="color:var(--ifsc-green-light);">≥ 7,0</strong> aprovado / <strong style="color:var(--accent-amber);">&lt; 7,0</strong> atenção</span>' +
           '</div>' +
         '</details>' +
 
         // CARD DE DESTAQUE DO ESTUDANTE LOGADO (BOLETIM EM 5 BLOCOS + AÇÕES)
         (meu && !isDocente ? (function () {
           var c = meu.calc;
+          var meuIndiv = ehIndividualProj(meu.bruto);
+          var classeFinalMeu = c.final === null ? '' : (c.parcial ? '' : (c.final >= 7 ? 'excelente' : 'ajuste'));
           return '<div class="pi2-aluno-destaque" style="margin-bottom:1.25rem;">' +
             '<div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:1rem;margin-bottom:1rem;">' +
               '<div>' +
-                '<span class="proj-id-badge" style="background:rgba(37,99,235,0.15);color:var(--accent-blue);font-weight:700;"><i class="fa-solid fa-star"></i> SUA EQUIPE — PROJETO #' + dd(meu.projeto.id) + '</span>' +
+                '<span class="proj-id-badge" style="background:rgba(37,99,235,0.15);color:var(--accent-blue);font-weight:700;"><i class="fa-solid fa-star"></i> ' + (meuIndiv ? 'SEU PROJETO INDIVIDUAL' : 'SUA EQUIPE') + ' — PROJETO #' + dd(meu.projeto.id) + '</span>' +
                 '<h3 style="font-size:1.2rem;font-weight:700;color:var(--text-main);margin:0.35rem 0 0.15rem 0;">' + esc(meu.projeto.title) + '</h3>' +
-                '<span style="font-size:0.8rem;color:var(--text-muted);"><i class="fa-solid fa-users" style="color:var(--accent-blue);"></i> ' + esc(meu.projeto.team) + '</span>' +
+                '<span style="font-size:0.8rem;color:var(--text-muted);"><i class="fa-solid ' + (meuIndiv ? 'fa-user' : 'fa-users') + '" style="color:var(--accent-blue);"></i> ' + esc(meu.projeto.team) + '</span>' +
               '</div>' +
               '<div style="display:flex;gap:0.6rem;align-items:center;flex-wrap:wrap;">' +
                 '<button type="button" class="btn btn-outline" onclick="PI2.abrirModalSlidesApresentacao && PI2.abrirModalSlidesApresentacao(' + meu.projeto.id + ')" style="border-color:var(--accent-purple,#a855f7);color:var(--accent-purple,#a855f7);font-size:0.8rem;padding:0.45rem 0.85rem;">' +
@@ -614,18 +634,19 @@
                 '<button type="button" class="btn btn-primary" onclick="PI2.abrirModalSubmissaoCotb(' + meu.projeto.id + ')" style="background:var(--ifsc-green);color:#fff;font-size:0.8rem;padding:0.45rem 0.85rem;">' +
                   '<i class="fa-solid fa-paper-plane"></i> ' + (meu.cotb.enviado ? 'Ver/Editar Submissão COTB (#' + esc(meu.cotb.idJems) + ')' : 'Registrar Submissão COTB (JEMS)') +
                 '</button>' +
-                (paresAberto() ? '<button type="button" class="btn btn-outline" onclick="PI2.abrirModalAvaliarPares(' + meu.projeto.id + ')" style="border-color:var(--accent-cyan);color:var(--accent-cyan);font-size:0.8rem;padding:0.45rem 0.85rem;"><i class="fa-solid fa-user-group"></i> Avaliar Colegas do Grupo</button>' : '') +
+                (paresAberto() ? '<button type="button" class="btn btn-outline" onclick="PI2.abrirModalAvaliarPares(' + meu.projeto.id + ')" style="border-color:var(--accent-cyan);color:var(--accent-cyan);font-size:0.8rem;padding:0.45rem 0.85rem;"><i class="fa-solid ' + (meuIndiv ? 'fa-user-check' : 'fa-user-group') + '"></i> ' + (meuIndiv ? 'Autoavaliação de Participação' : 'Avaliar Colegas do Grupo') + '</button>' : '') +
               '</div>' +
             '</div>' +
 
             '<div class="pi2-boletim-grid">' +
               '<div class="pi2-boletim-card"><div class="pi2-boletim-lbl">N1 · Projeto (' + w.projeto + '%)</div>' + badgeNotaMini(c.notas.projeto, meu.status === 'aprovado' ? 'Conforme' : 'Ajustar') + '</div>' +
-              '<div class="pi2-boletim-card"><div class="pi2-boletim-lbl">N2 · Apresentação (' + w.apresentacao + '%)</div>' + badgeNotaMini(c.notas.apresentacao, meu.vagaApr ? esc(meu.vagaApr.texto) : 'Aguardando') + '</div>' +
-              '<div class="pi2-boletim-card"><div class="pi2-boletim-lbl">N3 · COTB/JEMS (' + w.cotb + '%)</div>' + badgeNotaMini(c.notas.cotb, meu.cotb.enviado ? ('ID #' + esc(meu.cotb.idJems)) : 'Pendente') + '</div>' +
+              '<div class="pi2-boletim-card"><div class="pi2-boletim-lbl">N2 · Apresentação (' + w.apresentacao + '%)</div>' + badgeNotaMini(c.notas.apresentacao, meu.vagaApr && meu.vagaApr.tipo !== 'sem_vaga' ? esc(meu.vagaApr.texto) : 'Aguardando') + '</div>' +
+              '<div class="pi2-boletim-card"><div class="pi2-boletim-lbl">N3 · COTB 2027 (' + w.cotb + '%)</div>' + badgeNotaMini(c.notas.cotb, meu.cotb.enviado ? ('ID #' + esc(meu.cotb.idJems)) : 'Pendente') + '</div>' +
               '<div class="pi2-boletim-card"><div class="pi2-boletim-lbl">N4 · Pontualidade (' + w.pontualidade + '%)</div>' + badgeNotaMini(c.notas.pontualidade, 'Entregas') + '</div>' +
-              '<div class="pi2-boletim-card"><div class="pi2-boletim-lbl">N5 · Part./Pares (' + w.participacao + '%)</div>' + badgeNotaMini(c.notas.participacao, meu.respPares + ' resp.') + '</div>' +
-              '<div class="pi2-boletim-card destaque"><div class="pi2-boletim-lbl">' + (c.parcial ? 'Média Parcial (' + c.preenchidos + '/' + c.ativos + ')' : 'Nota Final') + '</div>' +
-                '<div class="pi2-nota-val ' + (c.final !== null ? (c.final >= 7 ? 'excelente' : 'ajuste') : '') + '" style="font-size:1.45rem;">' + fmtNota(c.final) + '</div>' +
+              '<div class="pi2-boletim-card"><div class="pi2-boletim-lbl">' + (meuIndiv ? 'N5 · Autoaval. (' : 'N5 · Part./Pares (') + w.participacao + '%)</div>' + badgeNotaMini(c.notas.participacao, meuIndiv ? (meu.respPares > 0 ? 'Autoaval. OK' : 'Autoaval.') : (meu.respPares + ' resp.')) + '</div>' +
+              '<div class="pi2-boletim-card destaque" title="Projeção se mantiver o aproveitamento atual: ' + fmtNota(c.projecao) + '"><div class="pi2-boletim-lbl">' + (c.parcial ? 'Acumulado (' + c.pesoUsado + '%)' : 'Nota Final') + '</div>' +
+                '<div class="pi2-nota-val ' + classeFinalMeu + '" style="font-size:1.45rem;' + (c.parcial ? 'color:var(--accent-blue);' : '') + '">' + fmtNota(c.final) + '</div>' +
+                (c.parcial ? '<div style="font-size:0.68rem;color:var(--text-muted);margin-top:0.12rem;">de ' + fmtNota(c.maxAvaliado) + ' pts avaliados</div>' : '') +
               '</div>' +
             '</div>' +
 
@@ -718,17 +739,24 @@
                   ? badgeNotaMini(c.notas.pontualidade, demEq.length ? (demDone + '/' + demEq.length + ' dem.') : '')
                   : '<span style="font-size:0.72rem;color:var(--text-dim);">' + (demEq.length ? (demDone + '/' + demEq.length + ' dem.') : '—') + '</span>';
 
-                // Coluna N5 Pares
-                var paresSub = item.respPares > 0 ? ('👥 ' + item.respPares + ' resp.') : 'Sem resp.';
+                // Coluna N5 Pares / Autoavaliação
+                var indivRow = ehIndividualProj(item.bruto);
+                var paresSub = indivRow
+                  ? (item.respPares > 0 ? '👤 Autoaval. OK' : 'Autoaval.')
+                  : (item.respPares > 0 ? ('👥 ' + item.respPares + ' resp.') : 'Sem resp.');
                 var colPart = c.notas.participacao !== null
                   ? badgeNotaMini(c.notas.participacao, paresSub)
                   : '<span style="font-size:0.72rem;color:' + (item.respPares > 0 ? 'var(--accent-cyan)' : 'var(--text-dim)') + ';">' + paresSub + '</span>';
 
-                // Coluna Nota Final
+                // Coluna Nota Final (soma ponderada real sobre 100%)
+                var finalTitle = c.final !== null
+                  ? ('Acumulado: ' + fmtNota(c.final) + ' de ' + fmtNota(c.maxAvaliado) + ' pts já avaliados (' + c.pesoUsado + '%). Projeção se mantiver o aproveitamento atual: ' + fmtNota(c.projecao))
+                  : 'Nenhum bloco avaliado ainda';
+                var classeFinal = c.final === null ? '' : (c.parcial ? '' : (c.final >= 7.0 ? 'excelente' : 'ajuste'));
                 var colFinal = c.final !== null
-                  ? ('<div><span class="pi2-nota-val ' + (c.final >= 7.0 ? 'excelente' : 'ajuste') + '" style="font-size:1.05rem;">' + fmtNota(c.final) + '</span>' +
-                     '<div style="font-size:0.66rem;font-weight:700;color:' + (c.parcial ? 'var(--accent-amber)' : 'var(--ifsc-green-light)') + ';margin-top:0.12rem;">' +
-                       (c.parcial ? ('Parcial ' + c.preenchidos + '/' + c.ativos) : 'Final ✓') +
+                  ? ('<div title="' + esc(finalTitle) + '"><span class="pi2-nota-val ' + classeFinal + '" style="font-size:1.05rem;' + (c.parcial ? 'color:var(--accent-blue);background:rgba(37,99,235,0.12);border-color:rgba(37,99,235,0.3);' : '') + '">' + fmtNota(c.final) + '</span>' +
+                     '<div style="font-size:0.66rem;font-weight:700;color:' + (c.parcial ? 'var(--text-dim)' : 'var(--ifsc-green-light)') + ';margin-top:0.12rem;white-space:nowrap;">' +
+                       (c.parcial ? ('de ' + fmtNota(c.maxAvaliado) + ' pts (' + c.pesoUsado + '%)') : 'Final ✓') +
                      '</div></div>')
                   : '<span style="color:var(--text-dim);">—</span>';
 
@@ -951,7 +979,7 @@
               '<label class="pi2-check-item"><input type="checkbox" id="crit-apresentacao-tempo"' + (crit.apresentacao_tempo ? ' checked' : '') + ' /><span><strong>Gestão do Tempo:</strong> Respeitou o limite de até 10 min</span></label>' +
               '<label class="pi2-check-item"><input type="checkbox" id="crit-apresentacao-dominio"' + (crit.apresentacao_dominio ? ' checked' : '') + ' /><span><strong>Domínio &amp; Clareza:</strong> Explicou problema, objetivos e método</span></label>' +
               '<label class="pi2-check-item"><input type="checkbox" id="crit-apresentacao-demo"' + (crit.apresentacao_demo ? ' checked' : '') + ' /><span><strong>Demonstração &amp; Resultados:</strong> Protótipo funcional e dados</span></label>' +
-              '<label class="pi2-check-item"><input type="checkbox" id="crit-apresentacao-equipe"' + (crit.apresentacao_equipe ? ' checked' : '') + ' /><span><strong>Postura &amp; Equipe:</strong> Participação equilibrada e respostas</span></label>' +
+              '<label class="pi2-check-item"><input type="checkbox" id="crit-apresentacao-equipe"' + (crit.apresentacao_equipe ? ' checked' : '') + ' /><span>' + (ehIndividualProj(proj) ? '<strong>Postura, Autonomia &amp; Respostas à Banca:</strong> Segurança e domínio na defesa individual' : '<strong>Postura &amp; Equipe:</strong> Participação equilibrada e respostas') + '</span></label>' +
             '</div>' +
             '<div style="display:grid;grid-template-columns:160px 1fr;gap:0.75rem;align-items:start;">' +
               '<div class="pi2-form-group" style="margin:0;"><label for="crit-apresentacao-nota">Nota N2 (0 a 10)</label><input type="text" id="crit-apresentacao-nota" placeholder="Ex: 9,5" value="' + esc(campoNota(crit.apresentacao_nota)) + '" style="font-size:1.1rem;font-weight:700;text-align:center;" /></div>' +
@@ -1081,10 +1109,11 @@
       var elDet = $('#pi2-eval-final-detalhe', corpo);
       if (elVal) {
         elVal.textContent = fmtNota(sim.final);
-        elVal.className = 'pi2-nota-val ' + (sim.final !== null ? (sim.final >= 7 ? 'excelente' : 'ajuste') : '');
+        elVal.className = 'pi2-nota-val ' + (sim.final !== null && !sim.parcial ? (sim.final >= 7 ? 'excelente' : 'ajuste') : '');
+        elVal.style.color = sim.parcial ? 'var(--accent-blue)' : '';
       }
       if (elDet) {
-        elDet.textContent = 'N1 ' + fmtNota(sim.notas.projeto) + ' (' + w.projeto + '%) · N2 ' + fmtNota(sim.notas.apresentacao) + ' (' + w.apresentacao + '%) · N3 ' + fmtNota(sim.notas.cotb) + ' (' + w.cotb + '%) · N4 ' + fmtNota(sim.notas.pontualidade) + ' (' + w.pontualidade + '%) · N5 ' + fmtNota(sim.notas.participacao) + ' (' + w.participacao + '%) — ' + (sim.parcial ? ('Parcial ' + sim.preenchidos + '/' + sim.ativos + ' blocos') : 'Fechamento completo');
+        elDet.textContent = 'N1 ' + fmtNota(sim.notas.projeto) + ' (' + w.projeto + '%) · N2 ' + fmtNota(sim.notas.apresentacao) + ' (' + w.apresentacao + '%) · N3 ' + fmtNota(sim.notas.cotb) + ' (' + w.cotb + '%) · N4 ' + fmtNota(sim.notas.pontualidade) + ' (' + w.pontualidade + '%) · N5 ' + fmtNota(sim.notas.participacao) + ' (' + w.participacao + '%) — ' + (sim.parcial ? ('Acumulado: ' + fmtNota(sim.final) + ' de ' + fmtNota(sim.maxAvaliado) + ' pts (' + sim.pesoUsado + '%) · Projeção: ' + fmtNota(sim.projecao)) : 'Fechamento completo (100%)');
       }
     }
     ['#pi2-eval-nota', '#crit-apresentacao-nota', '#crit-cotb-nota', '#crit-pontualidade-nota', '#crit-participacao-nota'].forEach(function (sel) {

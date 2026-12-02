@@ -60,10 +60,16 @@
     var mConf = txt.match(/CONFIRMACAO:\s*\n?([\s\S]*)$/i);
     var idJems = mId ? mId[1].trim() : '';
     var confirmacao = mConf ? mConf[1].trim() : '';
+    // Só aceita formato livre se mencionar JEMS explicitamente (ignora links do Overleaf com #hash na coluna paper4)
     if (!idJems && !confirmacao) {
-      var mNum = txt.match(/(?:JEMS|ID|#)\s*[:#-]?\s*([A-Za-z0-9\-]+)/i);
-      idJems = mNum ? mNum[1].trim() : '';
-      confirmacao = txt;
+      if (/overleaf\.com/i.test(txt) && !/jems/i.test(txt)) {
+        return { enviado: false, idJems: '', modalidade: '', data: '', autor: '', confirmacao: '', bruto: txt };
+      }
+      var mNum = txt.match(/JEMS\s*(?:ID)?\s*[:#-]?\s*([A-Za-z0-9\-]+)/i);
+      if (mNum) {
+        idJems = mNum[1].trim();
+        confirmacao = txt;
+      }
     }
     return {
       enviado: !!(idJems || confirmacao),
