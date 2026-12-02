@@ -105,6 +105,7 @@
     if (res && res.apresentacoes) PI2.apresentacoes = res.apresentacoes;
     if (I().fecharModal) I().fecharModal();
     desenhar();
+    if (PI2._notasRenderizado && typeof PI2.renderNotasTab === 'function') PI2.renderNotasTab();
     if (msg && I().aviso) I().aviso(msg);
   }
 

@@ -1572,6 +1572,35 @@ function linhasParaProjetos(linhas) {
     if (PI2.abrirNotasLegado) PI2.abrirNotasLegado(subaba);
   }
 
+  function vagaApresentacaoProjeto(projId) {
+    var q = PI2.apresentacoes;
+    if (!q) return null;
+    if (q.video && Number(q.video.projeto) === Number(projId)) {
+      var pv = String(q.video.prazo || '').split('-');
+      var dataV = pv.length === 3 ? (pv[2] + '/' + pv[1]) : String(q.video.prazo || '');
+      return { tipo: 'video', texto: 'Vídeo (' + dataV + ')', rotulo: 'Vídeo gravado até ' + dataV };
+    }
+    var achada = null;
+    (q.dias || []).forEach(function (d) {
+      (d.vagas || []).forEach(function (v) {
+        if (Number(v.projeto) === Number(projId)) {
+          var pd = String(d.data || '').split('-');
+          var dataCurta = pd.length === 3 ? (pd[2] + '/' + pd[1]) : d.rotulo;
+          achada = {
+            tipo: 'vaga',
+            diaId: d.id,
+            data: d.data,
+            dataCurta: dataCurta,
+            ordem: v.ordem,
+            texto: dataCurta + ' · ' + v.ordem + 'ª',
+            rotulo: v.ordem + 'ª apresentação · ' + d.rotulo
+          };
+        }
+      });
+    });
+    return achada;
+  }
+
   function renderNotasTab() {
     var container = $('#tab-notas');
     if (!container) return;
@@ -1594,6 +1623,8 @@ function linhasParaProjetos(linhas) {
     var somaNotas = 0;
     var countNotasValidas = 0;
     var entregasConformesCount = 0;
+    var aprAvaliadasCount = 0;
+    var somaNotasApr = 0;
 
     var projsComAval = projetos.map(function (p) {
       var aval = avaliacoes.find(function (a) {
@@ -1615,15 +1646,29 @@ function linhasParaProjetos(linhas) {
       var crit = (aval && aval.criterios) ? aval.criterios : {};
       if (crit.artigo_status === 'conforme' || p.overleafStatus === 'ok') entregasConformesCount++;
 
+      var rawNotaApr = crit.apresentacao_nota !== undefined && crit.apresentacao_nota !== null ? String(crit.apresentacao_nota).trim() : '';
+      var notaApr = rawNotaApr !== '' ? parseFloat(rawNotaApr.replace(',', '.')) : null;
+      if (notaApr !== null && !isNaN(notaApr)) {
+        aprAvaliadasCount++;
+        somaNotasApr += notaApr;
+      } else {
+        notaApr = null;
+      }
+
       return {
         projeto: p,
         avaliacao: aval,
         status: status,
-        nota: nota
+        nota: nota,
+        notaApr: notaApr,
+        statusApr: crit.apresentacao_status || (notaApr !== null ? 'realizada' : 'pendente'),
+        obsApr: crit.apresentacao_obs || '',
+        vagaApr: vagaApresentacaoProjeto(p.id)
       };
     });
 
     var mediaNotas = countNotasValidas > 0 ? (somaNotas / countNotasValidas).toFixed(1).replace('.', ',') : '—';
+    var mediaApr = aprAvaliadasCount > 0 ? (somaNotasApr / aprAvaliadasCount).toFixed(1).replace('.', ',') : '—';
     var pendentesCount = totalProjetos - avaliadosCount;
 
     var avaliacaoMeuProjeto = meuProjetoId ? projsComAval.find(function (item) { return Number(item.projeto.id) === meuProjetoId; }) : null;
@@ -1644,7 +1689,7 @@ function linhasParaProjetos(linhas) {
               Grade Unificada de Notas & Rubricas Formativas
             </h2>
             <p style="font-size:0.85rem;color:var(--text-muted);margin:0.25rem 0 0 0;">
-              Acompanhamento integrado de todos os itens avaliativos da turma (Objetivo Geral, 4 Degraus Metodológicos D1-D4, Entregas Técnicas, Demandas e Avaliação de Pares).
+              Acompanhamento integrado de todos os itens avaliativos da turma (Objetivo Geral, 4 Degraus D1-D4, Entregas Técnicas, Apresentação Final 03/12–10/12, Demandas e Avaliação de Pares).
             </p>
           </div>
 
@@ -1679,21 +1724,51 @@ function linhasParaProjetos(linhas) {
                 </h3>
                 <span style="font-size:0.8rem;color:var(--text-muted);"><i class="fa-solid fa-users" style="color:var(--accent-blue);"></i> ${esc(avaliacaoMeuProjeto.projeto.team || 'Integrantes a definir')}</span>
               </div>
-              <div style="display:flex;gap:0.75rem;align-items:center;">
+              <div style="display:flex;gap:1rem;align-items:center;flex-wrap:wrap;">
                 <div style="text-align:right;">
-                  <div style="font-size:0.75rem;color:var(--text-dim);font-weight:600;text-transform:uppercase;">Nota Atual</div>
+                  <div style="font-size:0.72rem;color:var(--text-dim);font-weight:600;text-transform:uppercase;">Nota Rubricas</div>
                   <div class="pi2-nota-val ${avaliacaoMeuProjeto.nota !== null ? (avaliacaoMeuProjeto.nota >= 7 ? 'excelente' : 'ajuste') : ''}" style="font-size:1.4rem;">
                     ${avaliacaoMeuProjeto.nota !== null ? avaliacaoMeuProjeto.nota.toFixed(1).replace('.', ',') : 'Em avaliação'}
                   </div>
                 </div>
+                <div style="text-align:right;padding-left:0.85rem;border-left:1px solid var(--border-color);">
+                  <div style="font-size:0.72rem;color:var(--text-dim);font-weight:600;text-transform:uppercase;"><i class="fa-solid fa-person-chalkboard" style="color:var(--accent-purple,#a855f7);"></i> Apresentação</div>
+                  ${avaliacaoMeuProjeto.notaApr !== null ? `
+                    <div class="pi2-nota-val ${avaliacaoMeuProjeto.notaApr >= 7 ? 'excelente' : 'ajuste'}" style="font-size:1.4rem;">
+                      ${avaliacaoMeuProjeto.notaApr.toFixed(1).replace('.', ',')}
+                    </div>
+                  ` : `
+                    <div style="font-size:0.85rem;font-weight:700;color:var(--accent-cyan);margin-top:0.2rem;">
+                      ${avaliacaoMeuProjeto.vagaApr ? esc(avaliacaoMeuProjeto.vagaApr.texto) : 'Aguardando'}
+                    </div>
+                  `}
+                </div>
                 <div>
-                  <div style="font-size:0.75rem;color:var(--text-dim);font-weight:600;text-transform:uppercase;">Situação Geral</div>
+                  <div style="font-size:0.72rem;color:var(--text-dim);font-weight:600;text-transform:uppercase;">Situação Geral</div>
                   <span class="status-tag ${avaliacaoMeuProjeto.status === 'aprovado' ? 'tag-ok' : (avaliacaoMeuProjeto.status === 'ajustar' ? 'tag-ajuste' : 'tag-pendente')}" style="padding:0.4rem 0.75rem;font-size:0.82rem;">
                     ${avaliacaoMeuProjeto.status === 'aprovado' ? '🟢 Conforme' : (avaliacaoMeuProjeto.status === 'ajustar' ? '🟡 Requer Ajustes' : '⚪ Em Elaboração')}
                   </span>
                 </div>
               </div>
             </div>
+
+            ${(avaliacaoMeuProjeto.notaApr !== null || avaliacaoMeuProjeto.obsApr) ? `
+              <div style="background:var(--bg-card);border:1px solid rgba(168,85,247,0.35);border-left:3px solid var(--accent-purple,#a855f7);border-radius:8px;padding:0.85rem 1.15rem;margin-bottom:0.75rem;">
+                <strong style="font-size:0.85rem;color:var(--accent-purple,#a855f7);display:flex;align-items:center;gap:0.4rem;margin-bottom:0.35rem;flex-wrap:wrap;">
+                  <i class="fa-solid fa-person-chalkboard"></i> Avaliação da Apresentação Final ${avaliacaoMeuProjeto.vagaApr ? ('(' + esc(avaliacaoMeuProjeto.vagaApr.rotulo) + ')') : ''}
+                  ${avaliacaoMeuProjeto.notaApr !== null ? `<span class="status-tag ${avaliacaoMeuProjeto.notaApr >= 7 ? 'tag-ok' : 'tag-ajuste'}" style="font-size:0.72rem;">Nota: ${avaliacaoMeuProjeto.notaApr.toFixed(1).replace('.', ',')}</span>` : ''}
+                </strong>
+                ${(avaliacaoMeuProjeto.avaliacao && avaliacaoMeuProjeto.avaliacao.criterios) ? `
+                  <div style="font-size:0.75rem;color:var(--text-muted);margin-bottom:0.3rem;display:flex;gap:0.65rem;flex-wrap:wrap;">
+                    ${avaliacaoMeuProjeto.avaliacao.criterios.apresentacao_tempo ? '<span>✓ Tempo (≤ 10 min)</span>' : ''}
+                    ${avaliacaoMeuProjeto.avaliacao.criterios.apresentacao_dominio ? '<span>✓ Domínio Técnico</span>' : ''}
+                    ${avaliacaoMeuProjeto.avaliacao.criterios.apresentacao_demo ? '<span>✓ Demonstração &amp; Resultados</span>' : ''}
+                    ${avaliacaoMeuProjeto.avaliacao.criterios.apresentacao_equipe ? '<span>✓ Postura &amp; Equipe</span>' : ''}
+                  </div>
+                ` : ''}
+                ${avaliacaoMeuProjeto.obsApr ? `<p style="font-size:0.88rem;color:var(--text-main);margin:0;line-height:1.5;">${esc(avaliacaoMeuProjeto.obsApr)}</p>` : ''}
+              </div>
+            ` : ''}
 
             ${avaliacaoMeuProjeto.avaliacao && avaliacaoMeuProjeto.avaliacao.parecer ? `
               <div style="background:var(--bg-card);border:1px solid var(--border-color);border-radius:8px;padding:0.85rem 1.15rem;margin-bottom:0.75rem;">
@@ -1743,12 +1818,12 @@ function linhasParaProjetos(linhas) {
             <span class="pi2-kpi-lbl">Requerem Ajustes</span>
           </div>
           <div class="pi2-kpi-card">
-            <span class="pi2-kpi-val" style="color:var(--text-dim);">${pendentesCount}</span>
-            <span class="pi2-kpi-lbl">Em Elaboração</span>
+            <span class="pi2-kpi-val" style="color:var(--accent-purple,#a855f7);">${aprAvaliadasCount}/${totalProjetos}</span>
+            <span class="pi2-kpi-lbl">Apresentações Avaliadas${aprAvaliadasCount > 0 ? (' · Méd. ' + mediaApr) : ''}</span>
           </div>
           <div class="pi2-kpi-card">
             <span class="pi2-kpi-val" style="color:var(--accent-blue);">${mediaNotas}</span>
-            <span class="pi2-kpi-lbl">Média da Turma</span>
+            <span class="pi2-kpi-lbl">Média Rubricas</span>
           </div>
         </div>
 
@@ -1763,7 +1838,7 @@ function linhasParaProjetos(linhas) {
           </div>
           ${isDocente ? `
             <div style="font-size:0.8rem;color:var(--accent-purple);font-weight:600;">
-              <i class="fa-solid fa-user-shield"></i> Modo Docente Ativo — Clique em <strong>Avaliar</strong> para lançar rubricas, artefatos e avaliação de pares
+              <i class="fa-solid fa-user-shield"></i> Modo Docente Ativo — Use <strong>Banca</strong> ou <strong>Avaliar</strong> para lançar notas da apresentação e rubricas
             </div>
           ` : ''}
         </div>
@@ -1780,10 +1855,11 @@ function linhasParaProjetos(linhas) {
                 <th style="min-width:190px;">Entregas Técnicas</th>
                 <th style="min-width:85px;text-align:center;">Demandas</th>
                 <th style="min-width:95px;text-align:center;">Pares</th>
+                <th style="min-width:115px;text-align:center;">Apresentação</th>
                 <th style="min-width:95px;">Status</th>
-                <th style="width:65px;text-align:center;">Nota</th>
+                <th style="width:72px;text-align:center;">Rubricas</th>
                 <th style="min-width:180px;">Parecer Orientador</th>
-                <th style="min-width:110px;text-align:right;">Ações</th>
+                <th style="min-width:145px;text-align:right;">Ações</th>
               </tr>
             </thead>
             <tbody>
@@ -1901,6 +1977,24 @@ function linhasParaProjetos(linhas) {
                         </span>
                       ` : '<span style="font-size:0.72rem;color:var(--text-dim);">Fator 1.0</span>'}
                     </td>
+                    <td style="text-align:center;">
+                      ${item.notaApr !== null ? `
+                        <div title="${esc(item.obsApr || (item.vagaApr ? item.vagaApr.rotulo : 'Apresentação avaliada'))}">
+                          <span class="pi2-nota-val ${item.notaApr >= 7.0 ? 'excelente' : 'ajuste'}" style="font-size:0.95rem;">
+                            ${item.notaApr.toFixed(1).replace('.', ',')}
+                          </span>
+                          <div style="font-size:0.68rem;color:var(--text-dim);margin-top:0.15rem;white-space:nowrap;">
+                            ${item.statusApr === 'ausente' ? '❌ Ausente' : (item.statusApr === 'ajustar' ? '⚠️ Ressalvas' : (item.vagaApr ? esc(item.vagaApr.texto) : '✔️ Banca'))}
+                          </div>
+                        </div>
+                      ` : (item.statusApr === 'ausente' ? `
+                        <span class="status-tag tag-ajuste" style="font-size:0.7rem;padding:0.2rem 0.45rem;" title="${esc(item.obsApr || 'Não apresentou')}">❌ Ausente</span>
+                      ` : (item.vagaApr ? `
+                        <span class="status-tag" style="font-size:0.7rem;padding:0.2rem 0.45rem;background:rgba(168,85,247,0.14);color:var(--accent-purple,#a855f7);border:1px solid rgba(168,85,247,0.35);white-space:nowrap;" title="${esc(item.vagaApr.rotulo)}">
+                          <i class="fa-solid ${item.vagaApr.tipo === 'video' ? 'fa-video' : 'fa-calendar-day'}"></i> ${esc(item.vagaApr.texto)}
+                        </span>
+                      ` : '<span style="font-size:0.72rem;color:var(--text-dim);" title="Aguardando escolha de vaga na aba Demandas">⏳ Sem vaga</span>'))}
+                    </td>
                     <td>
                       <span class="status-tag ${statusClass}" style="font-size:0.72rem;">
                         ${statusLabel}
@@ -1917,8 +2011,11 @@ function linhasParaProjetos(linhas) {
                       </div>
                     </td>
                     <td style="text-align:right;">
-                      <div style="display:flex;gap:0.35rem;justify-content:flex-end;">
+                      <div style="display:flex;gap:0.35rem;justify-content:flex-end;flex-wrap:wrap;">
                         ${isDocente ? `
+                          <button class="btn-action" onclick="PI2.abrirModalAvaliarObjetivos(${p.id}, true)" style="background:var(--accent-purple,#7c3aed);color:#fff;font-size:0.72rem;padding:0.3rem 0.5rem;" title="Lançar nota e feedback da Apresentação Final do Projeto #${p.id}">
+                            <i class="fa-solid fa-person-chalkboard"></i> Banca
+                          </button>
                           <button class="btn-action" onclick="PI2.abrirModalAvaliarObjetivos(${p.id})" style="background:var(--accent-amber);color:#fff;font-size:0.72rem;padding:0.3rem 0.55rem;" title="Avaliar rubricas, entregas e pares do Projeto #${p.id}">
                             <i class="fa-solid fa-pen-to-square"></i> Avaliar
                           </button>
@@ -1977,7 +2074,7 @@ function linhasParaProjetos(linhas) {
     filtrarTabelaNotas();
   }
 
-  function abrirModalAvaliarObjetivos(projId) {
+  function abrirModalAvaliarObjetivos(projId, focarApresentacao) {
     if (!ehDocente()) {
       aviso('Apenas docentes podem realizar avaliações formais dos projetos.', 'warning');
       return;
@@ -2001,11 +2098,20 @@ function linhasParaProjetos(linhas) {
       esp1_status: parsedObj.d1 ? 'conforme' : 'ausente',
       esp2_status: parsedObj.d2 ? 'conforme' : 'ausente',
       esp3_status: parsedObj.d3 ? 'conforme' : 'ausente',
-      esp4_status: parsedObj.d4 ? 'conforme' : 'ausente'
+      esp4_status: parsedObj.d4 ? 'conforme' : 'ausente',
+      apresentacao_status: 'pendente',
+      apresentacao_nota: '',
+      apresentacao_tempo: false,
+      apresentacao_dominio: false,
+      apresentacao_demo: false,
+      apresentacao_equipe: false,
+      apresentacao_obs: ''
     }, (aval && aval.criterios) ? aval.criterios : {});
     var notaAtual = (aval && aval.nota != null && aval.nota !== '') ? String(aval.nota).replace('.', ',') : '';
     var statusAtual = aval ? (aval.status || 'aprovado') : 'aprovado';
     var parecerAtual = aval ? (aval.parecer || '') : '';
+    var vagaApr = vagaApresentacaoProjeto(projId);
+    var notaAprAtual = (crit.apresentacao_nota != null && crit.apresentacao_nota !== '') ? String(crit.apresentacao_nota).replace('.', ',') : '';
 
     var eqDados = (PI2.notas && typeof PI2.notas.obterDadosEquipe === 'function') ? PI2.notas.obterDadosEquipe(projId) : null;
     var membros = (eqDados && eqDados.membros) ? eqDados.membros : [];
@@ -2270,10 +2376,62 @@ function linhasParaProjetos(linhas) {
           </div>
         </div>
 
-        <!-- BLOCO 4: PARTICIPAÇÃO & AVALIAÇÃO DE PARES -->
+        <!-- BLOCO 4: APRESENTAÇÃO FINAL (03/12 e 10/12) -->
+        <div class="pi2-rubrica-section" id="pi2-sec-apresentacao" style="border-color:rgba(168,85,247,0.45);background:linear-gradient(135deg, rgba(168,85,247,0.08) 0%, var(--bg-card) 75%);">
+          <div class="pi2-rubrica-header">
+            <h3><i class="fa-solid fa-person-chalkboard" style="color:var(--accent-purple,#a855f7);"></i> 4. Apresentação Final (03/12 e 10/12)</h3>
+            <select id="crit-apresentacao-status" class="pi2-status-select" style="font-weight:700;">
+              <option value="pendente" ${(!crit.apresentacao_status || crit.apresentacao_status === 'pendente') ? 'selected' : ''}>⏳ Aguardando Apresentação</option>
+              <option value="realizada" ${crit.apresentacao_status === 'realizada' ? 'selected' : ''}>✔️ Apresentada / Aprovada</option>
+              <option value="ajustar" ${crit.apresentacao_status === 'ajustar' ? 'selected' : ''}>⚠️ Apresentada com Ressalvas</option>
+              <option value="ausente" ${crit.apresentacao_status === 'ausente' ? 'selected' : ''}>❌ Não Apresentou</option>
+            </select>
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;margin-bottom:0.75rem;font-size:0.78rem;color:var(--text-muted);">
+            <span>
+              <i class="fa-regular fa-calendar" style="color:var(--accent-purple,#a855f7);"></i>
+              <strong>Agendamento:</strong> ${vagaApr ? esc(vagaApr.rotulo) : 'Grupo ainda não escolheu vaga na aba Demandas'}
+            </span>
+            <button type="button" class="btn btn-outline" id="pi2-btn-calcular-apr" style="font-size:0.72rem;padding:0.25rem 0.6rem;color:var(--accent-purple,#a855f7);border-color:rgba(168,85,247,0.45);">
+              <i class="fa-solid fa-calculator"></i> Calcular pelos 4 critérios (2,5 pts cada)
+            </button>
+          </div>
+
+          <div class="pi2-checklist-grid" style="margin-bottom:0.85rem;">
+            <label class="pi2-check-item">
+              <input type="checkbox" id="crit-apresentacao-tempo" ${crit.apresentacao_tempo ? 'checked' : ''} />
+              <span><strong>Gestão do Tempo:</strong> Respeitou o limite de até 10 minutos</span>
+            </label>
+            <label class="pi2-check-item">
+              <input type="checkbox" id="crit-apresentacao-dominio" ${crit.apresentacao_dominio ? 'checked' : ''} />
+              <span><strong>Domínio &amp; Clareza:</strong> Explicou problema, objetivos e método com segurança</span>
+            </label>
+            <label class="pi2-check-item">
+              <input type="checkbox" id="crit-apresentacao-demo" ${crit.apresentacao_demo ? 'checked' : ''} />
+              <span><strong>Demonstração &amp; Resultados:</strong> Apresentou protótipo funcional e dados experimentais</span>
+            </label>
+            <label class="pi2-check-item">
+              <input type="checkbox" id="crit-apresentacao-equipe" ${crit.apresentacao_equipe ? 'checked' : ''} />
+              <span><strong>Postura &amp; Equipe:</strong> Participação equilibrada e respostas à banca</span>
+            </label>
+          </div>
+
+          <div style="display:grid;grid-template-columns:180px 1fr;gap:0.75rem;align-items:start;">
+            <div class="pi2-form-group" style="margin:0;">
+              <label for="crit-apresentacao-nota">Nota Apresentação (0 a 10)</label>
+              <input type="text" id="crit-apresentacao-nota" placeholder="Ex: 9,5" value="${esc(notaAprAtual)}" style="font-size:1.05rem;font-weight:700;text-align:center;" />
+            </div>
+            <div class="pi2-form-group" style="margin:0;">
+              <label for="crit-apresentacao-obs">Feedback da Banca sobre a Apresentação (visível aos estudantes)</label>
+              <textarea id="crit-apresentacao-obs" rows="2" placeholder="Registre pontos fortes da defesa, demonstração e eventuais observações da banca...">${esc(crit.apresentacao_obs || '')}</textarea>
+            </div>
+          </div>
+        </div>
+
+        <!-- BLOCO 5: PARTICIPAÇÃO & AVALIAÇÃO DE PARES -->
         <div class="pi2-rubrica-section">
           <div class="pi2-rubrica-header">
-            <h3><i class="fa-solid fa-user-group" style="color:var(--accent-blue);"></i> 4. Participação Individual & Avaliação de Pares</h3>
+            <h3><i class="fa-solid fa-user-group" style="color:var(--accent-blue);"></i> 5. Participação Individual & Avaliação de Pares</h3>
             <span style="font-size:0.75rem;color:var(--text-dim);">Autoavaliação e nota indicada pelos colegas da equipe</span>
           </div>
 
@@ -2363,6 +2521,32 @@ function linhasParaProjetos(linhas) {
     `;
 
     abrirModal(html, true);
+
+    if (focarApresentacao) {
+      setTimeout(function () {
+        var secApr = $('#pi2-sec-apresentacao');
+        if (secApr && secApr.scrollIntoView) secApr.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        var inpApr = $('#crit-apresentacao-nota');
+        if (inpApr) inpApr.focus();
+      }, 120);
+    }
+
+    var btnCalcApr = $('#pi2-btn-calcular-apr');
+    if (btnCalcApr) {
+      btnCalcApr.onclick = function () {
+        var pts = 0;
+        ['tempo', 'dominio', 'demo', 'equipe'].forEach(function (k) {
+          var el = $('#crit-apresentacao-' + k);
+          if (el && el.checked) pts += 2.5;
+        });
+        var notaFmt = pts.toFixed(1).replace('.', ',');
+        var inp = $('#crit-apresentacao-nota');
+        if (inp) inp.value = notaFmt;
+        var sel = $('#crit-apresentacao-status');
+        if (sel) sel.value = pts >= 7.0 ? 'realizada' : 'ajustar';
+        aviso('Nota da apresentação calculada: ' + notaFmt + ' (você pode ajustar manualmente antes de salvar).');
+      };
+    }
 
     // Botão para computar nota sugerida com base em todas as rubricas e demandas
     var btnComputar = $('#pi2-btn-computar-nota-sugerida');
@@ -2454,6 +2638,13 @@ function linhasParaProjetos(linhas) {
           diagrama_obs: $('#crit-diagrama-obs') ? $('#crit-diagrama-obs').value.trim() : '',
           pitch_status: $('#crit-pitch-status') ? $('#crit-pitch-status').value : 'conforme',
           pitch_obs: $('#crit-pitch-obs') ? $('#crit-pitch-obs').value.trim() : '',
+          apresentacao_status: $('#crit-apresentacao-status') ? $('#crit-apresentacao-status').value : 'pendente',
+          apresentacao_nota: $('#crit-apresentacao-nota') ? $('#crit-apresentacao-nota').value.trim().replace('.', ',') : '',
+          apresentacao_tempo: $('#crit-apresentacao-tempo') ? $('#crit-apresentacao-tempo').checked : false,
+          apresentacao_dominio: $('#crit-apresentacao-dominio') ? $('#crit-apresentacao-dominio').checked : false,
+          apresentacao_demo: $('#crit-apresentacao-demo') ? $('#crit-apresentacao-demo').checked : false,
+          apresentacao_equipe: $('#crit-apresentacao-equipe') ? $('#crit-apresentacao-equipe').checked : false,
+          apresentacao_obs: $('#crit-apresentacao-obs') ? $('#crit-apresentacao-obs').value.trim() : '',
           participacao: participacaoMap
         };
 
