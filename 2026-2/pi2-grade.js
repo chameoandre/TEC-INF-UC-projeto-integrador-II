@@ -149,9 +149,13 @@
 
     var modAtual = cotb.modalidade || 'Artigo Completo (6–8 págs)';
     var html =
-      i.cabecalho('Submissão do Artigo no COTB (JEMS)', '#' + dd(projId) + ' — ' + esc(proj.title)) +
+      i.cabecalho('Submissão do Artigo no COTB 2027 (JEMS)', '#' + dd(projId) + ' — ' + esc(proj.title)) +
+      '<div style="background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.4);border-left:3px solid var(--accent-amber);border-radius:8px;padding:0.65rem 0.85rem;margin-bottom:0.85rem;font-size:0.82rem;color:var(--text-main);line-height:1.45;">' +
+        '<i class="fa-solid fa-triangle-exclamation" style="color:var(--accent-amber);"></i> ' +
+        '<strong>Atenção à edição do evento:</strong> a submissão na plataforma JEMS deve ser feita no <strong>COTB 2027</strong> (edição que ocorre no próximo ano).' +
+      '</div>' +
       '<p style="font-size:0.84rem;color:var(--text-muted);margin:0 0 0.9rem;line-height:1.45;">' +
-        'Após submeter o artigo na plataforma <strong>JEMS (SBC)</strong>, informe abaixo o <strong>código de identificação (ID)</strong> do trabalho e cole o <strong>texto de confirmação</strong> exibido na tela ou enviado por e-mail pelo JEMS.' +
+        'Após submeter o artigo no <strong>COTB 2027</strong> via plataforma <strong>JEMS (SBC)</strong>, informe abaixo o <strong>código de identificação (ID)</strong> do trabalho e cole o <strong>texto de confirmação</strong> exibido na tela ou enviado por e-mail pelo JEMS.' +
       '</p>' +
       '<form id="pi2-form-cotb" class="pi2-form">' +
         '<div style="display:grid;grid-template-columns:1fr 1fr;gap:0.75rem;">' +
@@ -552,7 +556,7 @@
         // FAIXA DA FÓRMULA PONDERADA
         '<div class="pi2-formula-bar">' +
           '<span><i class="fa-solid fa-calculator" style="color:var(--accent-amber);"></i> <strong>Nota Final Ponderada:</strong></span>' +
-          '<span class="pi2-fw-pill"><strong>N3 COTB/JEMS</strong> ' + w.cotb + '%</span>' +
+          '<span class="pi2-fw-pill"><strong>N3 COTB 2027/JEMS</strong> ' + w.cotb + '%</span>' +
           '<span class="pi2-fw-pill"><strong>N2 Apresentação</strong> ' + w.apresentacao + '%</span>' +
           '<span class="pi2-fw-pill"><strong>N1 Projeto/Rubricas</strong> ' + w.projeto + '%</span>' +
           '<span class="pi2-fw-pill"><strong>N4 Pontualidade</strong> ' + w.pontualidade + '%</span>' +
@@ -575,8 +579,8 @@
               '<p>Defesa oral em 03/12 ou 10/12 (ou vídeo gravado no #11): Gestão do Tempo (≤ 10 min), Domínio &amp; Clareza, Demonstração &amp; Resultados experimentais e Postura/Participação da equipe (2,5 pts cada).</p>' +
             '</div>' +
             '<div class="pi2-legenda-item">' +
-              '<div class="pi2-legenda-tit"><span class="pi2-legenda-dot" style="background:var(--accent-cyan);"></span>N3 · Artigo COTB / JEMS (' + w.cotb + '%)</div>' +
-              '<p>Artigo científico completo ou resumo estendido no formato ACM/SBC + registro obrigatório do <strong>Código ID</strong> e do <strong>texto de confirmação</strong> da submissão na plataforma JEMS.</p>' +
+              '<div class="pi2-legenda-tit"><span class="pi2-legenda-dot" style="background:var(--accent-cyan);"></span>N3 · Artigo COTB 2027 / JEMS (' + w.cotb + '%)</div>' +
+              '<p>Artigo completo ou resumo estendido (ACM/SBC) submetido ao <strong>COTB 2027 (edição do ano que vem)</strong> + registro obrigatório do <strong>Código ID</strong> e do <strong>texto de confirmação</strong> da plataforma JEMS.</p>' +
             '</div>' +
             '<div class="pi2-legenda-item">' +
               '<div class="pi2-legenda-tit"><span class="pi2-legenda-dot" style="background:var(--accent-blue);"></span>N4 · Pontualidade (' + w.pontualidade + '%)</div>' +
@@ -657,7 +661,7 @@
               '<th style="min-width:210px;">Projeto, Equipe &amp; Rubricas</th>' +
               '<th style="min-width:92px;text-align:center;" title="Objetivo Geral, 4 Degraus (D1–D4) e Artefatos (Overleaf, GitHub, Diagrama, Pitch)">N1 Projeto<br><small style="font-weight:500;">(' + w.projeto + '%)</small></th>' +
               '<th style="min-width:110px;text-align:center;" title="Apresentação Final em 03/12 ou 10/12 (Tempo ≤ 10 min, Domínio, Demo/Resultados e Equipe)">N2 Banca<br><small style="font-weight:500;">(' + w.apresentacao + '%)</small></th>' +
-              '<th style="min-width:125px;text-align:center;" title="Artigo COTB 2027 (ACM/SBC) + Código ID e texto de confirmação da plataforma JEMS">N3 COTB/JEMS<br><small style="font-weight:500;">(' + w.cotb + '%)</small></th>' +
+              '<th style="min-width:125px;text-align:center;" title="Artigo submetido ao COTB 2027 (edição do ano que vem, ACM/SBC) + Código ID e texto de confirmação da plataforma JEMS">N3 COTB 2027<br><small style="font-weight:500;">(' + w.cotb + '%)</small></th>' +
               '<th style="min-width:85px;text-align:center;" title="Cumprimento dos prazos das demandas, checkpoints e entregas solicitadas">N4 Pont.<br><small style="font-weight:500;">(' + w.pontualidade + '%)</small></th>' +
               '<th style="min-width:95px;text-align:center;" title="Engajamento e participação na equipe com base na avaliação sigilosa entre integrantes">N5 Pares<br><small style="font-weight:500;">(' + w.participacao + '%)</small></th>' +
               '<th style="min-width:95px;text-align:center;" title="Média ponderada dos blocos avaliados (Parcial enquanto houver blocos pendentes; Final quando todos forem fechados)">Nota Final</th>' +
