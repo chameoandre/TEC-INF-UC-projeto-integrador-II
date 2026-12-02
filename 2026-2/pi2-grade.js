@@ -559,6 +559,40 @@
           '<span class="pi2-fw-pill"><strong>N5 Part./Pares</strong> ' + w.participacao + '%</span>' +
         '</div>' +
 
+        // LEGENDA DOS ITENS AVALIADOS E SÍMBOLOS
+        '<details class="pi2-legenda-box" open>' +
+          '<summary class="pi2-legenda-summary">' +
+            '<span><i class="fa-solid fa-circle-info" style="color:var(--accent-cyan);"></i> Legenda dos Itens Avaliados &amp; Critérios de Nota</span>' +
+            '<span class="pi2-legenda-toggle">clique para recolher/expandir</span>' +
+          '</summary>' +
+          '<div class="pi2-legenda-grid">' +
+            '<div class="pi2-legenda-item">' +
+              '<div class="pi2-legenda-tit"><span class="pi2-legenda-dot" style="background:var(--accent-amber);"></span>N1 · Projeto &amp; Rubricas (' + w.projeto + '%)</div>' +
+              '<p>Objetivo Geral (verbo, produto, público e propósito), 4 Degraus Metodológicos (D1 Diagnóstico, D2 Modelagem, D3 Implementação, D4 Validação) e artefatos (Overleaf, GitHub, Diagrama e Pitch).</p>' +
+            '</div>' +
+            '<div class="pi2-legenda-item">' +
+              '<div class="pi2-legenda-tit"><span class="pi2-legenda-dot" style="background:var(--accent-purple,#a855f7);"></span>N2 · Apresentação Final / Banca (' + w.apresentacao + '%)</div>' +
+              '<p>Defesa oral em 03/12 ou 10/12 (ou vídeo gravado no #11): Gestão do Tempo (≤ 10 min), Domínio &amp; Clareza, Demonstração &amp; Resultados experimentais e Postura/Participação da equipe (2,5 pts cada).</p>' +
+            '</div>' +
+            '<div class="pi2-legenda-item">' +
+              '<div class="pi2-legenda-tit"><span class="pi2-legenda-dot" style="background:var(--accent-cyan);"></span>N3 · Artigo COTB / JEMS (' + w.cotb + '%)</div>' +
+              '<p>Artigo científico completo ou resumo estendido no formato ACM/SBC + registro obrigatório do <strong>Código ID</strong> e do <strong>texto de confirmação</strong> da submissão na plataforma JEMS.</p>' +
+            '</div>' +
+            '<div class="pi2-legenda-item">' +
+              '<div class="pi2-legenda-tit"><span class="pi2-legenda-dot" style="background:var(--accent-blue);"></span>N4 · Pontualidade (' + w.pontualidade + '%)</div>' +
+              '<p>Cumprimento dos prazos das demandas, checkpoints, atualizações da ficha e registros de evolução solicitados pelos docentes ao longo do semestre.</p>' +
+            '</div>' +
+            '<div class="pi2-legenda-item">' +
+              '<div class="pi2-legenda-tit"><span class="pi2-legenda-dot" style="background:var(--ifsc-green-light);"></span>N5 · Participação &amp; Pares (' + w.participacao + '%)</div>' +
+              '<p>Engajamento colaborativo do grupo e contribuição individual, combinando acompanhamento docente com a avaliação sigilosa entre os integrantes da equipe.</p>' +
+            '</div>' +
+          '</div>' +
+          '<div class="pi2-legenda-simbolos">' +
+            '<span><strong>Degraus:</strong> <span class="pi2-deg-badge conforme" style="font-size:0.65rem;padding:0.05rem 0.3rem;">D1✓</span> Conforme · <span class="pi2-deg-badge ajustar" style="font-size:0.65rem;padding:0.05rem 0.3rem;">D2!</span> Ajustar · <span class="pi2-deg-badge ausente" style="font-size:0.65rem;padding:0.05rem 0.3rem;">D3×</span> Ausente</span>' +
+            '<span><strong>Símbolos:</strong> <span class="pi2-jems-pill" style="cursor:default;"><i class="fa-solid fa-file-circle-check"></i> #ID</span> Recibo JEMS clicável · <strong>Parcial X/5</strong> = média apenas dos blocos já lançados · <strong>Final ✓</strong> = todos os 5 blocos fechados · <strong style="color:var(--ifsc-green-light);">≥ 7,0</strong> aprovado / <strong style="color:var(--accent-amber);">&lt; 7,0</strong> atenção</span>' +
+          '</div>' +
+        '</details>' +
+
         // CARD DE DESTAQUE DO ESTUDANTE LOGADO (BOLETIM EM 5 BLOCOS + AÇÕES)
         (meu && !isDocente ? (function () {
           var c = meu.calc;
@@ -621,12 +655,12 @@
             '<thead><tr>' +
               '<th style="width:42px;">#</th>' +
               '<th style="min-width:210px;">Projeto, Equipe &amp; Rubricas</th>' +
-              '<th style="min-width:92px;text-align:center;">N1 Projeto<br><small style="font-weight:500;">(' + w.projeto + '%)</small></th>' +
-              '<th style="min-width:110px;text-align:center;">N2 Banca<br><small style="font-weight:500;">(' + w.apresentacao + '%)</small></th>' +
-              '<th style="min-width:125px;text-align:center;">N3 COTB/JEMS<br><small style="font-weight:500;">(' + w.cotb + '%)</small></th>' +
-              '<th style="min-width:85px;text-align:center;">N4 Pont.<br><small style="font-weight:500;">(' + w.pontualidade + '%)</small></th>' +
-              '<th style="min-width:95px;text-align:center;">N5 Pares<br><small style="font-weight:500;">(' + w.participacao + '%)</small></th>' +
-              '<th style="min-width:95px;text-align:center;">Nota Final</th>' +
+              '<th style="min-width:92px;text-align:center;" title="Objetivo Geral, 4 Degraus (D1–D4) e Artefatos (Overleaf, GitHub, Diagrama, Pitch)">N1 Projeto<br><small style="font-weight:500;">(' + w.projeto + '%)</small></th>' +
+              '<th style="min-width:110px;text-align:center;" title="Apresentação Final em 03/12 ou 10/12 (Tempo ≤ 10 min, Domínio, Demo/Resultados e Equipe)">N2 Banca<br><small style="font-weight:500;">(' + w.apresentacao + '%)</small></th>' +
+              '<th style="min-width:125px;text-align:center;" title="Artigo COTB 2027 (ACM/SBC) + Código ID e texto de confirmação da plataforma JEMS">N3 COTB/JEMS<br><small style="font-weight:500;">(' + w.cotb + '%)</small></th>' +
+              '<th style="min-width:85px;text-align:center;" title="Cumprimento dos prazos das demandas, checkpoints e entregas solicitadas">N4 Pont.<br><small style="font-weight:500;">(' + w.pontualidade + '%)</small></th>' +
+              '<th style="min-width:95px;text-align:center;" title="Engajamento e participação na equipe com base na avaliação sigilosa entre integrantes">N5 Pares<br><small style="font-weight:500;">(' + w.participacao + '%)</small></th>' +
+              '<th style="min-width:95px;text-align:center;" title="Média ponderada dos blocos avaliados (Parcial enquanto houver blocos pendentes; Final quando todos forem fechados)">Nota Final</th>' +
               '<th style="min-width:155px;text-align:right;">Ações</th>' +
             '</tr></thead>' +
             '<tbody>' +

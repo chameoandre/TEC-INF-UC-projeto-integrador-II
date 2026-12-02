@@ -1387,3 +1387,73 @@ body.is-docente .tab-content.docente-only.active,
   overflow-y: auto;
   color: var(--text-main);
 }
+
+/* Legenda dos itens avaliados */
+.pi2-legenda-box {
+  background: var(--bg-card, #fff);
+  border: 1px solid var(--border-color, #e2e8f0);
+  border-radius: 10px;
+  padding: 0.7rem 1rem;
+}
+.pi2-legenda-summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  cursor: pointer;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--text-main);
+  list-style: none;
+  user-select: none;
+}
+.pi2-legenda-summary::-webkit-details-marker { display: none; }
+.pi2-legenda-toggle {
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: var(--text-dim);
+}
+.pi2-legenda-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 0.6rem;
+  margin-top: 0.75rem;
+}
+.pi2-legenda-item {
+  background: var(--chip-bg, rgba(148, 163, 184, 0.08));
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  padding: 0.6rem 0.75rem;
+}
+.pi2-legenda-tit {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--text-main);
+  margin-bottom: 0.25rem;
+}
+.pi2-legenda-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.pi2-legenda-item p {
+  margin: 0;
+  font-size: 0.74rem;
+  color: var(--text-muted);
+  line-height: 1.42;
+}
+.pi2-legenda-simbolos {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin-top: 0.65rem;
+  padding-top: 0.6rem;
+  border-top: 1px dashed var(--border-color);
+  font-size: 0.74rem;
+  color: var(--text-muted);
+  line-height: 1.45;
+}
