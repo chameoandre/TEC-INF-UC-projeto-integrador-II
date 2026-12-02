@@ -339,6 +339,7 @@ function linhasParaProjetos(linhas) {
       PI2.links = d.links || [];
       PI2.avaliacoes = d.avaliacoes || [];
       PI2.demandas = d.demandas || [];
+      PI2.apresentacoes = d.apresentacoes || null;
       PI2.fonte = 'ao vivo';
     });
   }
@@ -2888,9 +2889,12 @@ function linhasParaProjetos(linhas) {
 
     var demandas = PI2.demandas || [];
     var isDocente = ehDocente();
+    // Quadro de inscrição das apresentações finais (pi2-apresentacoes.js), sempre no topo da aba.
+    var blocoApresentacoes = '<div id="pi2-apresentacoes"></div>';
+    var desenharApresentacoes = function () { if (typeof PI2.desenharApresentacoes === 'function') PI2.desenharApresentacoes(); };
 
     if (demandas.length === 0) {
-      container.innerHTML = `
+      container.innerHTML = blocoApresentacoes + `
         <div style="text-align: center; padding: 3.5rem 1rem; background: var(--bg-card); border-radius: var(--radius-lg, 12px); border: 1px solid var(--border-color); color: var(--text-muted); margin-top: 1rem;">
           <i class="fa-solid fa-list-check" style="font-size: 2.5rem; margin-bottom: 0.75rem; color: var(--text-dim, var(--text-muted));"></i>
           <h3 style="color:var(--text-main);font-size:1.15rem;margin-bottom:0.35rem;">Nenhuma Demanda Ativa no Momento</h3>
@@ -2900,13 +2904,14 @@ function linhasParaProjetos(linhas) {
           </button>
         </div>
       `;
+      desenharApresentacoes();
       return;
     }
 
     var pendentes = demandas.filter(function (d) { return d.status !== 'concluida'; });
     var concluidas = demandas.filter(function (d) { return d.status === 'concluida'; });
 
-    container.innerHTML = `
+    container.innerHTML = blocoApresentacoes + `
       <div style="display:flex;justify-content:space-between;align-items:center;margin-top:1rem;margin-bottom:1.5rem;flex-wrap:wrap;gap:1rem;">
         <div>
           <h3 style="font-size:1.35rem;font-weight:700;color:var(--text-main);margin-bottom:0.25rem;">
@@ -2993,6 +2998,7 @@ function linhasParaProjetos(linhas) {
         }).join('')}
       </div>
     `;
+    desenharApresentacoes();
   }
 
   // =============================================================================
@@ -4025,7 +4031,7 @@ function linhasParaProjetos(linhas) {
     projetoBruto: projetoBruto, registrosDo: registrosDo, pendente: pendente,
     renderNotasTab: renderNotasTab, abrirModalAvaliarObjetivos: abrirModalAvaliarObjetivos,
     filtrarTabelaNotas: filtrarTabelaNotas, filtrarNotasPorStatus: filtrarNotasPorStatus,
-    renderDemandasTab: renderDemandasTab, abrirModalCriarDemanda: abrirModalCriarDemanda,
+    abrirLogin: abrirLogin, renderDemandasTab: renderDemandasTab, abrirModalCriarDemanda: abrirModalCriarDemanda,
     concluirDemanda: concluirDemanda, removerDemanda: removerDemanda,
     alterarPrazoDemanda: alterarPrazoDemanda, reenviarAlertaDemanda: reenviarAlertaDemanda,
     abrirModalComunicado: abrirModalComunicado, calcularContadorPrazo: calcularContadorPrazo,

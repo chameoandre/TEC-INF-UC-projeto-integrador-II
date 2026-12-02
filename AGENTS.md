@@ -46,6 +46,7 @@ A segurança está inteira no Apps Script: o navegador nunca escreve na planilha
 | `2026-2/index.html` | Página única do dashboard: CSS, abas, aulas e os templates dos cards. Gerada originalmente no Antigravity. Contém a cópia embutida dos dados. |
 | `2026-2/pi2-live.js` | Camada dinâmica: leitura ao vivo, login Google, modais, linha do tempo, painel docente, Raio-X calculado, contadores. |
 | `2026-2/pi2-notas.js` | Painel de notas dos docentes e tela "Minhas notas" dos alunos. Depende de `PI2.interno`, exposto pelo `pi2-live.js`. |
+| `2026-2/pi2-apresentacoes.js` | Quadro de inscrição das apresentações finais, no topo da aba Demandas (`#pi2-apresentacoes`). Depende de `PI2.interno` e de `PI2.apresentacoes`, que vem no `GET`. |
 | `2026-2/pi2-live.css` | Estilos das duas camadas acima. Usa as variáveis de tema do `index.html`. |
 | `2026-2/pi2-config.js` | URL da API e ID do cliente OAuth. São valores públicos. |
 | `2026-2/privacidade.html` | Política de privacidade exigida pelo Google para o login. |
@@ -119,6 +120,7 @@ no `sync_sheet.py` e é preservado no navegador por ter `isDomiciliar: true`.
 | `minhasNotas`, `avaliarParticipacao` | aluno ligado à lista da turma | Notas publicadas do próprio aluno; e a avaliação de participação dele e dos colegas nas atividades abertas. |
 | `criarDemanda`, `concluirDemanda`, `removerDemanda`, `alterarPrazoDemanda`, `notificarDemanda` | docente (concluir também pelo aluno do grupo) | Gestão de demandas, checkpoints, prorrogação de prazos, reenvio de lembretes e disparo de comunicados por e-mail. |
 | `salvarAvaliacao` | docente | Rubricas formativas e notas pedagógicas por projeto. |
+| `inscreverApresentacao`, `cancelarApresentacao` | integrante do grupo (até o prazo), docente (a qualquer momento) | Vaga na apresentação final (aba `apresentacoes`: uma linha por grupo). Recusa vaga já ocupada, dentro de `comTrava_`. Trocar de vaga libera a anterior. O #11 não ocupa vaga. Datas, prazo e vagas ficam em `APRESENTACOES`, no topo do `Code.gs`. O `GET` devolve `apresentacoes` só com vaga e número do grupo. |
 
 Papéis: `docente` (lista `CONFIG.DOCENTES` ou aba `membros`), `aluno` (aba `membros`, situação
 `ativo`, com os números dos projetos). Alunos só alteram os campos de `CAMPOS_ALUNO`.
@@ -197,8 +199,8 @@ no GitHub **não** atualiza o backend.
    mude na planilha (ou em `PROJETO_INDIVIDUAL`, no caso do #11).
 7. **Não envie logotipo nem peça escopos extras** na configuração OAuth do Google Cloud: isso
    obrigaria o app a passar por verificação do Google.
-8. **Não regenere o `2026-2/index.html` a partir de uma versão antiga.** As três linhas no fim do
-   arquivo, `<script src="pi2-config.js">`, `<script src="pi2-live.js">` e `<script src="pi2-notas.js">`, e o
+8. **Não regenere o `2026-2/index.html` a partir de uma versão antiga.** As linhas no fim do
+   arquivo, `<script src="pi2-config.js">`, `<script src="pi2-live.js">`, `<script src="pi2-notas.js">` e `<script src="pi2-apresentacoes.js">`, e o
    `<link rel="stylesheet" href="pi2-live.css">` no `<head>` precisam continuar lá; sem elas o
    login, os modais e a leitura ao vivo somem. Também não recrie no `index.html` as funções
    `liveSyncFromSheet` e `parseCsvAndUpdate` nem o link "Planilha Oficial" do cabeçalho: foram
@@ -225,6 +227,8 @@ no GitHub **não** atualiza o backend.
 - A Action faz commits em `main` duas vezes por dia. **Sempre `git pull --rebase` antes do push.**
 - A pasta fica dentro do Google Drive. Arquivos `Icon` e `.DS_Store` são lixo do macOS e estão no `.gitignore`.
 - Mensagens de commit em português, no padrão `tipo(escopo): descrição` (`feat`, `fix`, `chore`, `docs`).
+
+- **02/12/2026** — Inscrição das apresentações finais pelo dashboard: 2 quintas-feiras (03/12 e 10/12), 5 vagas por dia, até 10 min por grupo, inscrições até 02/12 às 23h59. Os grupos #1 a #10 escolhem a vaga no quadro do topo da aba Demandas; o #11 (plano individual) apresenta por vídeo gravado até 10/12 e não ocupa vaga. Feito no próprio dashboard (e não só como demanda) porque a regra "uma vaga por grupo" precisa ser garantida no servidor. Arquivos: `apps-script/Code.gs` (`APRESENTACOES`, `inscreverApresentacao_`, `cancelarApresentacao_`, `quadroApresentacoes_`), `2026-2/pi2-apresentacoes.js` (novo), `pi2-live.js` (guarda `PI2.apresentacoes` e reserva o espaço no topo da aba Demandas; `abrirLogin` exposto em `PI2.interno`), `pi2-live.css` e `index.html` (nova tag de script; cache-busters `pi2-live.js?v=3.8`, `pi2-live.css?v=3.7`). **Exige colar o `Code.gs` no editor e publicar nova versão**; antes disso o quadro simplesmente não aparece.
 
 - **03/11/2026** — Observações de correção por grupo (no formato usado no PI-1): script de console em `correcoes/observacoes-pi2-2026-11-03.js` que abre o modal "Avaliar" de cada projeto (`PI2.abrirModalAvaliarObjetivos`), preenche as observações D1–D4, artigo, GitHub, diagrama, pitch e o parecer, e salva pelo próprio formulário (`salvarAvaliacao`). Nota, situação e checkboxes são preservados. A pasta `correcoes/` entrou no `.gitignore`.
 
@@ -366,6 +370,7 @@ no GitHub **não** atualiza o backend.
 
 ## Pendências
 
+- [ ] Apresentações finais: republicar o `Code.gs` de 02/12/2026 (nova versão) e publicar a demanda geral avisando a turma. Depois de 10/12, retirar o quadro (apagar a tag `pi2-apresentacoes.js` do `index.html`) ou trocar as datas em `APRESENTACOES`.
 - [ ] **Privacidade das avaliações**: o `GET` público (`lerAvaliacoesPublicas_`) devolve nota, rubricas e parecer de todos os grupos, sem login, o que contraria a regra 9. Avaliar devolver só no `POST` autenticado (docente: todas; aluno: as do próprio projeto).
 - [ ] Republicar o `Code.gs` de 27/10/2026 no editor do Apps Script (nova versão) e aprovar no Painel docente os pedidos de acesso dos alunos que entrarem com conta diferente da do SIGAA.
 - [ ] Validação PI-1 (Laura/IFFAR): assinar o parecer, anexar ao rascunho de resposta à coordenação no Gmail e enviar.

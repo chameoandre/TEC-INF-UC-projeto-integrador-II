@@ -58,6 +58,21 @@ var CAB_REGISTROS = ['id', 'data', 'projeto', 'email', 'autor', 'tipo', 'texto',
 var CAB_ALTERACOES = ['data', 'projeto', 'email', 'autor', 'campo', 'valor_anterior', 'valor_novo'];
 var CAB_AVALIACOES = ['id', 'atualizado_em', 'projeto', 'tipo', 'nota', 'status', 'criterios', 'parecer', 'avaliador'];
 var CAB_DEMANDAS = ['id', 'data', 'projeto', 'titulo', 'descricao', 'prazo', 'criado_por', 'status', 'concluida_em', 'evidencia', 'concluida_por', 'pontos', 'criterios'];
+var CAB_APRESENTACOES = ['vaga', 'projeto', 'email', 'autor', 'data'];
+
+// Apresentações finais (dezembro/2026): 2 dias × 5 vagas para os grupos #1 a #10.
+// O #11 (plano individual) apresenta por vídeo gravado e não ocupa vaga.
+var APRESENTACOES = {
+  PRAZO_INSCRICAO: '2026-12-02T23:59:59-03:00',
+  DURACAO_MIN: 10,
+  VAGAS_POR_DIA: 5,
+  DIAS: [
+    { id: 'D1', data: '2026-12-03', rotulo: 'Quinta-feira, 03/12' },
+    { id: 'D2', data: '2026-12-10', rotulo: 'Quinta-feira, 10/12' }
+  ],
+  PROJETOS: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+  VIDEO: { projeto: 11, prazo: '2026-12-10' }
+};
 var CAB_RECADOS = ['id', 'dataHora', 'autorNome', 'autorEmail', 'papel', 'tipoDestinatario', 'projetoIdAlvo', 'equipeAlvo', 'titulo', 'conteudo', 'categoria', 'linkApoio', 'fixado', 'status'];
 
 // ============================ INSTALAÇÃO ============================
@@ -173,7 +188,9 @@ function doPost(e) {
       },
       listarRecados: function(usuario, req) { return { recados: lerRecados_() }; },
       salvarRecado: function(usuario, req) { return salvarRecado_(req.recado || req, usuario); },
-      excluirRecado: function(usuario, req) { return excluirRecado_(req.id, usuario); }
+      excluirRecado: function(usuario, req) { return excluirRecado_(req.id, usuario); },
+      inscreverApresentacao: inscreverApresentacao_,
+      cancelarApresentacao: cancelarApresentacao_
     };
     var fn = acoes[req.acao];
     if (!fn) throw new Error('Ação desconhecida.');
@@ -442,8 +459,95 @@ function dadosPublicos_() {
     registros: registros,
     links: controleId_() ? linksPublicos_() : [],
     avaliacoes: lerAvaliacoesPublicas_(),
-    demandas: controleId_() ? lerDemandasPublicas_() : []
+    demandas: controleId_() ? lerDemandasPublicas_() : [],
+    apresentacoes: controleId_() ? quadroApresentacoes_() : null
   };
+}
+
+// ============================ APRESENTAÇÕES FINAIS ============================
+// Cada linha da aba "apresentacoes" é a inscrição de um grupo: uma vaga por grupo e um grupo por vaga.
+// O GET público mostra só vaga e número do grupo; e-mail e nome de quem inscreveu ficam na planilha.
+
+function vagasValidas_() {
+  var v = [];
+  APRESENTACOES.DIAS.forEach(function (d) {
+    for (var i = 1; i <= APRESENTACOES.VAGAS_POR_DIA; i++) v.push(d.id + '-' + i);
+  });
+  return v;
+}
+
+function inscricoesAbertas_() {
+  return Date.now() <= new Date(APRESENTACOES.PRAZO_INSCRICAO).getTime();
+}
+
+function lerApresentacoes_() {
+  return lerAba_(abaNotas_('apresentacoes', CAB_APRESENTACOES)).map(function (l, i) {
+    return { linha: i + 2, vaga: String(l.vaga), projeto: Number(l.projeto), email: String(l.email || ''), autor: String(l.autor || ''), data: String(l.data || '') };
+  }).filter(function (l) { return l.vaga && l.projeto; });
+}
+
+function quadroApresentacoes_() {
+  var porVaga = {};
+  lerApresentacoes_().forEach(function (l) { porVaga[l.vaga] = l; });
+  return {
+    prazo: APRESENTACOES.PRAZO_INSCRICAO,
+    aberta: inscricoesAbertas_(),
+    duracaoMin: APRESENTACOES.DURACAO_MIN,
+    projetos: APRESENTACOES.PROJETOS,
+    video: APRESENTACOES.VIDEO,
+    dias: APRESENTACOES.DIAS.map(function (d) {
+      var vagas = [];
+      for (var i = 1; i <= APRESENTACOES.VAGAS_POR_DIA; i++) {
+        var id = d.id + '-' + i, l = porVaga[id];
+        vagas.push({ id: id, ordem: i, projeto: l ? l.projeto : null, inscritoEm: l ? l.data : '' });
+      }
+      return { id: d.id, data: d.data, rotulo: d.rotulo, vagas: vagas };
+    })
+  };
+}
+
+/** Grupo da inscrição: o docente escolhe; o aluno usa o informado, desde que seja um projeto dele. */
+function projetoDaInscricao_(usuario, req) {
+  var projeto = Number(req.projeto);
+  if (!projeto && usuario.papel !== 'docente' && usuario.projetos.length === 1) projeto = Number(usuario.projetos[0]);
+  if (!projeto) throw new Error('Informe o grupo.');
+  if (APRESENTACOES.PROJETOS.indexOf(projeto) < 0) {
+    if (projeto === APRESENTACOES.VIDEO.projeto) throw new Error('O projeto #11 apresenta por vídeo gravado e não ocupa vaga.');
+    throw new Error('Projeto inválido.');
+  }
+  exigirEdicao_(usuario, projeto);
+  if (usuario.papel !== 'docente' && !inscricoesAbertas_()) throw new Error('As inscrições foram encerradas. Fale com um docente para trocar de vaga.');
+  return projeto;
+}
+
+function inscreverApresentacao_(usuario, req) {
+  var projeto = projetoDaInscricao_(usuario, req);
+  var vaga = String(req.vaga || '');
+  if (vagasValidas_().indexOf(vaga) < 0) throw new Error('Vaga inválida.');
+  if (usuario.papel !== 'docente') limitar_(usuario);
+  return comTrava_(function () {
+    var aba = abaNotas_('apresentacoes', CAB_APRESENTACOES);
+    var atuais = lerApresentacoes_();
+    var ocupante = atuais.filter(function (l) { return l.vaga === vaga; })[0];
+    if (ocupante && ocupante.projeto !== projeto) {
+      throw new Error('Esta vaga acabou de ser ocupada pelo grupo #' + ocupante.projeto + '. Escolha outra.');
+    }
+    var linha = [vaga, String(projeto), usuario.email, usuario.nome, new Date().toISOString()];
+    var doGrupo = atuais.filter(function (l) { return l.projeto === projeto; })[0];
+    if (doGrupo) aba.getRange(doGrupo.linha, 1, 1, CAB_APRESENTACOES.length).setValues([linha]);
+    else aba.appendRow(linha);
+    return { apresentacoes: quadroApresentacoes_(), vaga: vaga, projeto: projeto };
+  });
+}
+
+function cancelarApresentacao_(usuario, req) {
+  var projeto = projetoDaInscricao_(usuario, req);
+  return comTrava_(function () {
+    var aba = abaNotas_('apresentacoes', CAB_APRESENTACOES);
+    var doGrupo = lerApresentacoes_().filter(function (l) { return l.projeto === projeto; })[0];
+    if (doGrupo) aba.deleteRow(doGrupo.linha);
+    return { apresentacoes: quadroApresentacoes_(), projeto: projeto };
+  });
 }
 
 // ============================ AVALIAÇÕES & RUBRICAS (ROTEIRO 1) ============================
