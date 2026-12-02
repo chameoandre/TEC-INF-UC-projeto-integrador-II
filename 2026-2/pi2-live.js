@@ -20,6 +20,9 @@
     links: [],        // links extras dos projetos: {id, projeto, nome, url}
     avaliacoes: [],   // avaliações de rubricas pedagógicas
     demandas: [],     // demandas e checkpoints (gerais ou direcionadas por grupo)
+    pesosGrade: { cotb: 30, apresentacao: 30, projeto: 20, pontualidade: 10, participacao: 10 },
+    paresSemestre: { aberto: true, porProjeto: {} },
+    paresDocente: null,
     usuario: null,    // {email, nome, papel, projetos, status}
     token: null,
     perfil: null,     // dados do token (nome, foto, exp)
@@ -45,6 +48,33 @@
   function $(sel, raiz) { return (raiz || document).querySelector(sel); }
   function $$(sel, raiz) { return Array.prototype.slice.call((raiz || document).querySelectorAll(sel)); }
   function pendente(v) { var s = String(v || '').trim(); return !s || s.toUpperCase() === 'PENDENTE'; }
+  function parseCotb(raw) {
+    var txt = String(raw || '').replace(/\r\n/g, '\n').trim();
+    if (!txt || txt.toUpperCase() === 'PENDENTE') {
+      return { enviado: false, idJems: '', modalidade: '', data: '', autor: '', confirmacao: '', bruto: '' };
+    }
+    var mId = txt.match(/ID_JEMS:\s*([^\n]+)/i);
+    var mMod = txt.match(/MODALIDADE:\s*([^\n]+)/i);
+    var mData = txt.match(/DATA:\s*([^\n]+)/i);
+    var mAutor = txt.match(/AUTOR:\s*([^\n]+)/i);
+    var mConf = txt.match(/CONFIRMACAO:\s*\n?([\s\S]*)$/i);
+    var idJems = mId ? mId[1].trim() : '';
+    var confirmacao = mConf ? mConf[1].trim() : '';
+    if (!idJems && !confirmacao) {
+      var mNum = txt.match(/(?:JEMS|ID|#)\s*[:#-]?\s*([A-Za-z0-9\-]+)/i);
+      idJems = mNum ? mNum[1].trim() : '';
+      confirmacao = txt;
+    }
+    return {
+      enviado: !!(idJems || confirmacao),
+      idJems: idJems,
+      modalidade: mMod ? mMod[1].trim() : '',
+      data: mData ? mData[1].trim() : '',
+      autor: mAutor ? mAutor[1].trim() : '',
+      confirmacao: confirmacao,
+      bruto: txt
+    };
+  }
   function ehIndividual(p) { return !!p.isDomiciliar || p.id === 11; }
   function doisDigitos(n) { return (n < 10 ? '0' : '') + n; }
   function dataBr(iso) {
@@ -304,7 +334,7 @@ function linhasParaProjetos(linhas) {
     desenharRaioX();
     atualizarContadores();
     if ($('#tab-notas') && ($('#tab-notas').classList.contains('active') || PI2._notasRenderizado)) {
-      renderNotasTab();
+      if (typeof PI2.renderNotasTab === 'function') PI2.renderNotasTab();
     }
     if ($('#tab-demandas') && ($('#tab-demandas').classList.contains('active') || PI2._demandasRenderizado)) {
       renderDemandasTab();
@@ -340,6 +370,8 @@ function linhasParaProjetos(linhas) {
       PI2.avaliacoes = d.avaliacoes || [];
       PI2.demandas = d.demandas || [];
       PI2.apresentacoes = d.apresentacoes || null;
+      if (d.pesosGrade) PI2.pesosGrade = d.pesosGrade;
+      if (d.paresSemestre) PI2.paresSemestre = d.paresSemestre;
       PI2.fonte = 'ao vivo';
     });
   }
@@ -1025,7 +1057,7 @@ function linhasParaProjetos(linhas) {
   }
 
   document.addEventListener('click', function (e) {
-    var alvo = e.target.closest ? e.target.closest('[data-pi2-dev],[data-pi2-ocultar],[data-pi2-todos],[data-pi2-registrar],[data-pi2-ficha],[data-pi2-links],[data-pi2-notas],[data-pi2-demanda],[data-pi2-concluir-demanda],[data-pi2-remover-demanda]') : null;
+    var alvo = e.target.closest ? e.target.closest('[data-pi2-dev],[data-pi2-ocultar],[data-pi2-todos],[data-pi2-registrar],[data-pi2-ficha],[data-pi2-cotb],[data-pi2-links],[data-pi2-notas],[data-pi2-demanda],[data-pi2-concluir-demanda],[data-pi2-remover-demanda]') : null;
     if (!alvo) return;
     e.stopPropagation();
     if (alvo.dataset.pi2Dev) abrirDevolutiva(alvo.dataset.pi2Dev);
@@ -1033,6 +1065,7 @@ function linhasParaProjetos(linhas) {
     else if (alvo.dataset.pi2Todos) window.openModal(Number(alvo.dataset.pi2Todos));
     else if (alvo.dataset.pi2Registrar) PI2.abrirRegistro(Number(alvo.dataset.pi2Registrar));
     else if (alvo.dataset.pi2Ficha) PI2.abrirFicha(Number(alvo.dataset.pi2Ficha));
+    else if (alvo.dataset.pi2Cotb) PI2.abrirModalSubmissaoCotb(Number(alvo.dataset.pi2Cotb));
     else if (alvo.dataset.pi2Links) PI2.abrirLinks(Number(alvo.dataset.pi2Links));
     else if (alvo.dataset.pi2Notas) PI2.abrirModalAvaliarObjetivos(Number(alvo.dataset.pi2Notas));
     else if (alvo.dataset.pi2Demanda) PI2.abrirModalCriarDemanda(alvo.dataset.pi2Demanda);
@@ -1046,17 +1079,23 @@ function linhasParaProjetos(linhas) {
   function botoesAcao(id, compacto) {
     if (PI2.usuario && PI2.usuario.status === 'ativo' && !podeEditar(id)) return '';
     if (!PI2.usuario && !loginConfigurado()) return '';
+    var p = projetoBruto(id);
+    var cotb = parseCotb(p && ((p.papers && p.papers.paper4) || p.cotbStatus));
+    var cotbLabel = cotb.enviado ? ('COTB #' + esc(cotb.idJems || 'OK')) : 'COTB/JEMS';
+    var cotbEstilo = cotb.enviado ? ' style="background:rgba(34,197,94,0.16);border-color:rgba(34,197,94,0.45);color:var(--ifsc-green-light);"' : ' style="background:rgba(14,165,233,0.12);border-color:rgba(14,165,233,0.35);color:var(--accent-cyan);"';
     if (compacto) {
-      return (ehDocente() ? '<button type="button" class="link-btn pi2-notas-btn" data-pi2-notas="' + id + '" title="Avaliar rubricas e notas deste projeto"><i class="fa-solid fa-clipboard-list"></i> Avaliar</button> ' : '') +
+      return (ehDocente() ? '<button type="button" class="link-btn pi2-notas-btn" data-pi2-notas="' + id + '" title="Avaliar blocos de notas deste projeto"><i class="fa-solid fa-clipboard-list"></i> Avaliar</button> ' : '') +
         (ehDocente() ? '<button type="button" class="link-btn" data-pi2-demanda="' + id + '" title="Criar demanda para esta equipe"><i class="fa-solid fa-bullhorn"></i> Demanda</button> ' : '') +
+        '<button type="button" class="link-btn" data-pi2-cotb="' + id + '"' + cotbEstilo + ' title="Registrar ou consultar código JEMS e confirmação da submissão ao COTB"><i class="fa-solid fa-paper-plane"></i> ' + cotbLabel + '</button> ' +
         '<button type="button" class="link-btn pi2-editar-ficha" data-pi2-ficha="' + id + '" title="Editar objetivos (Geral e D1-D4), experimentos, trabalhos relacionados e ficha"><i class="fa-solid fa-sliders"></i> Editar ficha</button> ' +
         '<button type="button" class="link-btn pi2-registrar" data-pi2-registrar="' + id + '" title="Registrar um avanço deste projeto"><i class="fa-solid fa-pen-to-square"></i> Registrar</button>';
     }
     return '<button type="button" class="pi2-btn mini primario" data-pi2-registrar="' + id + '"><i class="fa-solid fa-pen-to-square"></i> Registrar avanço</button> ' +
+      '<button type="button" class="pi2-btn mini" data-pi2-cotb="' + id + '"><i class="fa-solid fa-paper-plane"></i> Submissão COTB (JEMS)</button> ' +
       '<button type="button" class="pi2-btn mini" data-pi2-links="' + id + '"><i class="fa-solid fa-link"></i> Links</button> ' +
       '<button type="button" class="pi2-btn mini" data-pi2-ficha="' + id + '"><i class="fa-solid fa-sliders"></i> Atualizar ficha</button>' +
       (ehDocente() ? ' <button type="button" class="pi2-btn mini" data-pi2-demanda="' + id + '" title="Criar demanda para esta equipe"><i class="fa-solid fa-bullhorn"></i> Demanda</button>' : '') +
-      (ehDocente() ? ' <button type="button" class="pi2-btn mini" data-pi2-notas="' + id + '" title="Avaliar rubricas e notas deste projeto"><i class="fa-solid fa-clipboard-list"></i> Avaliar Rubrica</button>' : '');
+      (ehDocente() ? ' <button type="button" class="pi2-btn mini" data-pi2-notas="' + id + '" title="Avaliar blocos de notas deste projeto"><i class="fa-solid fa-clipboard-list"></i> Avaliar</button>' : '');
   }
 
   // ------------------------------------------------------------------
@@ -4219,7 +4258,9 @@ function linhasParaProjetos(linhas) {
   // Utilitários compartilhados com os outros módulos (pi2-notas.js).
   PI2.interno = { esc: esc, urlSegura: urlSegura, $: $, $$: $$, api: api, aviso: aviso, abrirModal: abrirModal, fecharModal: fecharModal,
     cabecalho: cabecalho, aoEnviar: aoEnviar, ehDocente: ehDocente, doisDigitos: doisDigitos, dataBr: dataBr, haQuanto: haQuanto,
-    projetoBruto: projetoBruto, registrosDo: registrosDo, pendente: pendente,
+    projetoBruto: projetoBruto, registrosDo: registrosDo, pendente: pendente, parseCotb: parseCotb,
+    parseObjetivos: parseObjetivos, valorAtual: valorAtual, podeEditar: podeEditar, reescapar: reescapar, redesenhar: redesenhar,
+    abrirSolicitacao: abrirSolicitacao, carregar: carregar, vagaApresentacaoProjeto: vagaApresentacaoProjeto,
     renderNotasTab: renderNotasTab, abrirModalAvaliarObjetivos: abrirModalAvaliarObjetivos,
     filtrarTabelaNotas: filtrarTabelaNotas, filtrarNotasPorStatus: filtrarNotasPorStatus,
     abrirLogin: abrirLogin, renderDemandasTab: renderDemandasTab, abrirModalCriarDemanda: abrirModalCriarDemanda,
@@ -4309,7 +4350,7 @@ function linhasParaProjetos(linhas) {
     atualizarContadores();
     carregarGoogle();
     if ($('#tab-notas') && $('#tab-notas').classList.contains('active')) {
-      renderNotasTab();
+      if (typeof PI2.renderNotasTab === 'function') PI2.renderNotasTab();
     }
     if ($('#tab-demandas') && $('#tab-demandas').classList.contains('active')) {
       renderDemandasTab();

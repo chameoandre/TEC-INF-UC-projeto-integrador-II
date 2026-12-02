@@ -47,8 +47,8 @@ var COL = {
   advances: 22, nextSteps: 23, difficulties: 24, techs: 25, observations: 26
 };
 var CAMPOS_ALUNO = ['objective', 'github', 'relatorio', 'canva', 'pitch', 'relatedWorks',
-  'exp1', 'exp1res', 'exp2', 'exp2res', 'exp3', 'exp3res', 'exp4', 'exp4res', 'techs'];
-var CAMPOS_DOCENTE = CAMPOS_ALUNO.concat(['title', 'team', 'paper1', 'paper2', 'paper3', 'paper4', 'observations']);
+  'exp1', 'exp1res', 'exp2', 'exp2res', 'exp3', 'exp3res', 'exp4', 'exp4res', 'techs', 'paper4'];
+var CAMPOS_DOCENTE = CAMPOS_ALUNO.concat(['title', 'team', 'paper1', 'paper2', 'paper3', 'observations']);
 var CAMPOS_URL = ['github', 'relatorio', 'canva', 'pitch'];
 var TIPOS = ['avanco', 'experimento', 'artigo', 'dificuldade', 'outro'];
 
@@ -59,6 +59,8 @@ var CAB_ALTERACOES = ['data', 'projeto', 'email', 'autor', 'campo', 'valor_anter
 var CAB_AVALIACOES = ['id', 'atualizado_em', 'projeto', 'tipo', 'nota', 'status', 'criterios', 'parecer', 'avaliador'];
 var CAB_DEMANDAS = ['id', 'data', 'projeto', 'titulo', 'descricao', 'prazo', 'criado_por', 'status', 'concluida_em', 'evidencia', 'concluida_por', 'pontos', 'criterios'];
 var CAB_APRESENTACOES = ['vaga', 'projeto', 'email', 'autor', 'data'];
+var CAB_PARES_SEMESTRE = ['projeto', 'avaliador_email', 'avaliador_nome', 'avaliado_nome', 'nota', 'comentario', 'data'];
+var PESOS_GRADE_PADRAO = { cotb: 30, apresentacao: 30, projeto: 20, pontualidade: 10, participacao: 10 };
 
 // Apresentações finais (dezembro/2026): 2 dias × 5 vagas para os grupos #1 a #10.
 // O #11 (plano individual) apresenta por vídeo gravado e não ocupa vaga.
@@ -190,7 +192,13 @@ function doPost(e) {
       salvarRecado: function(usuario, req) { return salvarRecado_(req.recado || req, usuario); },
       excluirRecado: function(usuario, req) { return excluirRecado_(req.id, usuario); },
       inscreverApresentacao: inscreverApresentacao_,
-      cancelarApresentacao: cancelarApresentacao_
+      cancelarApresentacao: cancelarApresentacao_,
+      registrarCotb: registrarCotb_,
+      salvarPesosGrade: salvarPesosGrade_,
+      alternarParesSemestre: alternarParesSemestre_,
+      salvarParesGrupo: salvarParesGrupo_,
+      meusParesGrupo: meusParesGrupo_,
+      paresPainelDocente: paresPainelDocente_
     };
     var fn = acoes[req.acao];
     if (!fn) throw new Error('Ação desconhecida.');
@@ -460,8 +468,201 @@ function dadosPublicos_() {
     links: controleId_() ? linksPublicos_() : [],
     avaliacoes: lerAvaliacoesPublicas_(),
     demandas: controleId_() ? lerDemandasPublicas_() : [],
-    apresentacoes: controleId_() ? quadroApresentacoes_() : null
+    apresentacoes: controleId_() ? quadroApresentacoes_() : null,
+    pesosGrade: lerPesosGrade_(),
+    paresSemestre: controleId_() ? resumoParesSemestre_() : { aberto: true, porProjeto: {} }
   };
+}
+
+// ============================ COTB / JEMS, PESOS DA GRADE & PARES DO SEMESTRE ============================
+
+function registrarCotb_(usuario, req) {
+  var projeto = Number(req.projeto);
+  if (!projeto || isNaN(projeto)) throw new Error('Projeto inválido.');
+  exigirEdicao_(usuario, projeto);
+  if (usuario.papel !== 'docente') limitar_(usuario);
+
+  var idJems = texto_(req.idJems || req.codigo || '', 80);
+  var modalidade = texto_(req.modalidade || 'Artigo Completo', 60);
+  var confirmacao = texto_(req.confirmacao || '', CONFIG.MAX_TEXTO);
+  if (!idJems) throw new Error('Informe o código de identificação (ID) da submissão no JEMS.');
+  if (!confirmacao || confirmacao.length < 15) throw new Error('Cole o texto de confirmação da submissão emitido pela plataforma JEMS.');
+
+  var agora = new Date().toISOString();
+  var dataBr = dataCurta_(agora);
+  var formatado = '[COTB 2027 - JEMS]\nID_JEMS: ' + idJems + '\nMODALIDADE: ' + modalidade + '\nDATA: ' + dataBr + '\nAUTOR: ' + nomeCurto_(usuario.nome || usuario.email) + '\nCONFIRMACAO:\n' + confirmacao;
+
+  return comTrava_(function () {
+    var linha = linhaDoProjeto_(projeto);
+    if (!linha && projeto === 11) linha = garantirLinhaProjeto11_();
+    if (!linha) throw new Error('Projeto não encontrado na planilha.');
+    var aba = publica_().getSheetByName(CONFIG.ABA_PROJETOS);
+    var antigo = String(aba.getRange(linha, COL.paper4).getDisplayValue() || '').trim();
+    aba.getRange(linha, COL.paper4).setValue(seguro_(formatado));
+    var alt = controle_().getSheetByName('alteracoes');
+    if (alt) alt.appendRow([agora, projeto, usuario.email, seguro_(usuario.nome), 'paper4', seguro_(antigo), seguro_(formatado)]);
+    return { projeto: projeto, cotbStatus: formatado, idJems: idJems };
+  });
+}
+
+function lerPesosGrade_() {
+  try {
+    var raw = PropertiesService.getScriptProperties().getProperty('PESOS_GRADE');
+    if (!raw) return PESOS_GRADE_PADRAO;
+    var p = JSON.parse(raw);
+    return {
+      cotb: Number(p.cotb) || 0,
+      apresentacao: Number(p.apresentacao) || 0,
+      projeto: Number(p.projeto) || 0,
+      pontualidade: Number(p.pontualidade) || 0,
+      participacao: Number(p.participacao) || 0
+    };
+  } catch (e) {
+    return PESOS_GRADE_PADRAO;
+  }
+}
+
+function salvarPesosGrade_(usuario, req) {
+  exigirDocente_(usuario);
+  var p = req.pesos || {};
+  var novo = {
+    cotb: Math.max(0, Math.round(Number(p.cotb) || 0)),
+    apresentacao: Math.max(0, Math.round(Number(p.apresentacao) || 0)),
+    projeto: Math.max(0, Math.round(Number(p.projeto) || 0)),
+    pontualidade: Math.max(0, Math.round(Number(p.pontualidade) || 0)),
+    participacao: Math.max(0, Math.round(Number(p.participacao) || 0))
+  };
+  var soma = novo.cotb + novo.apresentacao + novo.projeto + novo.pontualidade + novo.participacao;
+  if (soma !== 100) throw new Error('Os pesos precisam somar 100% (soma atual: ' + soma + '%).');
+  PropertiesService.getScriptProperties().setProperty('PESOS_GRADE', JSON.stringify(novo));
+  return { pesosGrade: novo };
+}
+
+function paresSemestreAberto_() {
+  var v = PropertiesService.getScriptProperties().getProperty('PARES_SEMESTRE_ABERTO');
+  return v !== 'nao'; // aberto por padrão
+}
+
+function alternarParesSemestre_(usuario, req) {
+  exigirDocente_(usuario);
+  var abrir = req.aberto !== undefined ? !!req.aberto : !paresSemestreAberto_();
+  PropertiesService.getScriptProperties().setProperty('PARES_SEMESTRE_ABERTO', abrir ? 'sim' : 'nao');
+  return { paresSemestre: resumoParesSemestre_() };
+}
+
+function lerParesSemestre_() {
+  return lerAba_(abaNotas_('pares_semestre', CAB_PARES_SEMESTRE)).map(function (l, i) {
+    return {
+      linha: i + 2,
+      projeto: Number(l.projeto) || 0,
+      avaliadorEmail: String(l.avaliador_email || '').toLowerCase().trim(),
+      avaliadorNome: String(l.avaliador_nome || ''),
+      avaliadoNome: String(l.avaliado_nome || '').trim(),
+      nota: num_(l.nota),
+      comentario: String(l.comentario || ''),
+      data: String(l.data || '')
+    };
+  }).filter(function (l) { return l.projeto && l.avaliadorEmail && l.avaliadoNome; });
+}
+
+/** Resumo público estritamente anônimo: apenas se está aberto e quantos integrantes já responderam por grupo. */
+function resumoParesSemestre_() {
+  var porProj = {};
+  lerParesSemestre_().forEach(function (l) {
+    var k = String(l.projeto);
+    if (!porProj[k]) porProj[k] = {};
+    porProj[k][l.avaliadorEmail] = true;
+  });
+  var contagens = {};
+  Object.keys(porProj).forEach(function (k) { contagens[k] = Object.keys(porProj[k]).length; });
+  return { aberto: paresSemestreAberto_(), porProjeto: contagens };
+}
+
+function salvarParesGrupo_(usuario, req) {
+  var projeto = Number(req.projeto);
+  if (!projeto && usuario.projetos && usuario.projetos.length === 1) projeto = Number(usuario.projetos[0]);
+  if (!projeto || isNaN(projeto)) throw new Error('Informe o projeto.');
+  exigirEdicao_(usuario, projeto);
+  if (usuario.papel !== 'docente') {
+    if (!paresSemestreAberto_()) throw new Error('A avaliação entre integrantes do grupo está fechada no momento.');
+    limitar_(usuario);
+  }
+  var notas = req.notas || [];
+  if (!notas.length) throw new Error('Informe a nota de pelo menos um integrante do grupo.');
+  var comentario = texto_(req.comentario || '', 1200);
+
+  return comTrava_(function () {
+    var aba = abaNotas_('pares_semestre', CAB_PARES_SEMESTRE);
+    var atuais = lerParesSemestre_();
+    var agora = new Date().toISOString();
+    var vistos = {};
+    notas.forEach(function (item, idx) {
+      var nome = texto_(item.nome || '', 120);
+      if (!nome) return;
+      var chave = nome.toLowerCase();
+      if (vistos[chave]) return;
+      vistos[chave] = true;
+      var v = notaValida_(item.nota, nome, 10);
+      if (v === null) throw new Error('Informe uma nota de 0 a 10 para ' + nome + '.');
+      var ant = atuais.filter(function (x) {
+        return x.projeto === projeto && x.avaliadorEmail === usuario.email && x.avaliadoNome.toLowerCase() === chave;
+      })[0];
+      var linha = [String(projeto), usuario.email, seguro_(usuario.nome || usuario.email), seguro_(nome), txt_(v), idx === 0 ? seguro_(comentario) : '', agora];
+      if (ant) aba.getRange(ant.linha, 1, 1, CAB_PARES_SEMESTRE.length).setValues([linha]);
+      else aba.appendRow(linha);
+    });
+    return { paresSemestre: resumoParesSemestre_(), salvo: true };
+  });
+}
+
+function meusParesGrupo_(usuario, req) {
+  var projeto = Number(req.projeto);
+  if (!projeto && usuario.projetos && usuario.projetos.length === 1) projeto = Number(usuario.projetos[0]);
+  var minhas = lerParesSemestre_().filter(function (x) {
+    return x.avaliadorEmail === usuario.email && (!projeto || x.projeto === projeto);
+  });
+  var dadas = {};
+  var comentario = '';
+  minhas.forEach(function (x) {
+    dadas[x.avaliadoNome] = x.nota;
+    if (x.comentario && !comentario) comentario = x.comentario;
+  });
+  return { aberto: paresSemestreAberto_(), projeto: projeto, dadas: dadas, comentario: comentario, respondido: minhas.length > 0 };
+}
+
+function paresPainelDocente_(usuario) {
+  exigirDocente_(usuario);
+  var todos = lerParesSemestre_();
+  var porProjeto = {};
+  todos.forEach(function (x) {
+    var k = String(x.projeto);
+    if (!porProjeto[k]) porProjeto[k] = { respondentes: {}, integrantes: {}, comentarios: [] };
+    porProjeto[k].respondentes[x.avaliadorEmail] = x.avaliadorNome || x.avaliadorEmail;
+    var nomeKey = x.avaliadoNome;
+    if (!porProjeto[k].integrantes[nomeKey]) porProjeto[k].integrantes[nomeKey] = { nome: nomeKey, notas: [] };
+    if (x.nota !== null) porProjeto[k].integrantes[nomeKey].notas.push({ de: nomeCurto_(x.avaliadorNome || x.avaliadorEmail), nota: x.nota });
+    if (x.comentario) porProjeto[k].comentarios.push({ autor: nomeCurto_(x.avaliadorNome || x.avaliadorEmail), texto: x.comentario, data: x.data });
+  });
+  var saida = {};
+  Object.keys(porProjeto).forEach(function (k) {
+    var g = porProjeto[k];
+    var listaIntegrantes = Object.keys(g.integrantes).map(function (nome) {
+      var notas = g.integrantes[nome].notas;
+      var media = notas.length ? Math.round((notas.reduce(function (t, n) { return t + n.nota; }, 0) / notas.length) * 10) / 10 : null;
+      return { nome: nome, media: media, qtd: notas.length, detalhes: notas };
+    });
+    var mediasValidas = listaIntegrantes.filter(function (m) { return m.media !== null; });
+    var mediaGrupo = mediasValidas.length
+      ? Math.round((mediasValidas.reduce(function (t, m) { return t + m.media; }, 0) / mediasValidas.length) * 10) / 10
+      : null;
+    saida[k] = {
+      respondentes: Object.keys(g.respondentes).map(function (e) { return nomeCurto_(g.respondentes[e]); }),
+      integrantes: listaIntegrantes,
+      mediaGrupo: mediaGrupo,
+      comentarios: g.comentarios
+    };
+  });
+  return { aberto: paresSemestreAberto_(), porProjeto: saida };
 }
 
 // ============================ APRESENTAÇÕES FINAIS ============================

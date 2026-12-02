@@ -46,6 +46,7 @@ A segurança está inteira no Apps Script: o navegador nunca escreve na planilha
 | `2026-2/index.html` | Página única do dashboard: CSS, abas, aulas e os templates dos cards. Gerada originalmente no Antigravity. Contém a cópia embutida dos dados. |
 | `2026-2/pi2-live.js` | Camada dinâmica: leitura ao vivo, login Google, modais, linha do tempo, painel docente, Raio-X calculado, contadores. |
 | `2026-2/pi2-notas.js` | Painel de notas dos docentes e tela "Minhas notas" dos alunos. Depende de `PI2.interno`, exposto pelo `pi2-live.js`. |
+| `2026-2/pi2-grade.js` | Grade modular de avaliações em 5 blocos ponderados (N1 Projeto, N2 Banca, N3 COTB/JEMS, N4 Pontualidade, N5 Pares), submissão de ID/comprovante JEMS pelos grupos e avaliação sigilosa entre integrantes. Depende de `PI2.interno`. |
 | `2026-2/pi2-apresentacoes.js` | Quadro de inscrição das apresentações finais, no topo da aba Demandas (`#pi2-apresentacoes`). Depende de `PI2.interno` e de `PI2.apresentacoes`, que vem no `GET`. |
 | `2026-2/pi2-live.css` | Estilos das duas camadas acima. Usa as variáveis de tema do `index.html`. |
 | `2026-2/pi2-config.js` | URL da API e ID do cliente OAuth. São valores públicos. |
@@ -227,6 +228,8 @@ no GitHub **não** atualiza o backend.
 - A Action faz commits em `main` duas vezes por dia. **Sempre `git pull --rebase` antes do push.**
 - A pasta fica dentro do Google Drive. Arquivos `Icon` e `.DS_Store` são lixo do macOS e estão no `.gitignore`.
 - Mensagens de commit em português, no padrão `tipo(escopo): descrição` (`feat`, `fix`, `chore`, `docs`).
+
+- **02/12/2026 (grade modular + COTB/JEMS + pares)** — Evolução da aba `Avaliações & Notas` para 5 blocos ponderados independentes (`2026-2/pi2-grade.js?v=1.0`, `pi2-live.js?v=4.0`, `pi2-live.css?v=3.8`, `apps-script/Code.gs`): N1 Projeto/Rubricas (20%), N2 Apresentação Final (30%), N3 Submissão COTB/JEMS (30%), N4 Pontualidade (10%) e N5 Participação & Pares (10%) — pesos editáveis pelo docente (`salvarPesosGrade`) com cálculo automático da Nota Final (Parcial/Final). Estudantes registram ID JEMS + texto de confirmação direto na coluna `paper4` (`registrarCotb`) e avaliam sigilosamente os integrantes do grupo (`salvarParesGrupo`, `meusParesGrupo`, `paresPainelDocente`, `alternarParesSemestre`). **Exige colar o `Code.gs` atualizado no Apps Script e publicar nova versão** para ativar `registrarCotb`, `salvarPesosGrade` e a aba `pares_semestre`.
 
 - **02/12/2026 (tarde)** — Avaliação da Apresentação Final (03/12 e 10/12) integrada na aba `Avaliações & Notas` (`2026-2/pi2-live.js?v=3.9`, `2026-2/pi2-apresentacoes.js?v=1.1`): nova coluna `Apresentação` na tabela (exibe a vaga agendada ou a nota lançada), KPI de apresentações avaliadas, bloco dedicado no card do estudante logado, botão rápido `Banca` e Bloco 4 no modal de avaliação (`apresentacao_status`, `apresentacao_nota`, 4 checkboxes e `apresentacao_obs`, persistidos dentro de `criterios` no `salvarAvaliacao` sem exigir alteração no `Code.gs`).
 

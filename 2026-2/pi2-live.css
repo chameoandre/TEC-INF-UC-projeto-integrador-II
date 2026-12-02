@@ -1249,3 +1249,141 @@ body.is-docente .tab-content.docente-only.active,
   .pi2-apr-vaga { flex-wrap: wrap; }
   .pi2-apr-btn { width: 100%; }
 }
+
+/* ============================ GRADE MODULAR, COTB/JEMS & PARES (pi2-grade.js) ============================ */
+.pi2-formula-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  padding: 0.65rem 1rem;
+  border-radius: 10px;
+  background: var(--bg-card, #fff);
+  border: 1px solid var(--border-color, #e2e8f0);
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+.pi2-fw-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+  background: var(--chip-bg, rgba(148, 163, 184, 0.12));
+  border: 1px solid var(--border-color);
+  color: var(--text-main);
+  font-size: 0.74rem;
+}
+.pi2-boletim-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+  gap: 0.6rem;
+  margin-bottom: 0.85rem;
+}
+.pi2-boletim-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  padding: 0.65rem 0.75rem;
+  text-align: center;
+}
+.pi2-boletim-card.destaque {
+  border-color: rgba(34, 197, 94, 0.5);
+  background: linear-gradient(135deg, rgba(34, 197, 94, 0.12) 0%, var(--bg-card) 80%);
+}
+.pi2-boletim-lbl {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--text-dim);
+  text-transform: uppercase;
+  margin-bottom: 0.25rem;
+}
+.pi2-feedback-box {
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-left: 3px solid var(--accent-blue);
+  border-radius: 8px;
+  padding: 0.65rem 0.9rem;
+  margin-top: 0.5rem;
+  font-size: 0.84rem;
+  color: var(--text-main);
+  line-height: 1.45;
+}
+.pi2-jems-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 0.18rem 0.45rem;
+  border-radius: 999px;
+  background: rgba(14, 165, 233, 0.14);
+  color: var(--accent-cyan, #0891b2);
+  border: 1px solid rgba(14, 165, 233, 0.35);
+  cursor: pointer;
+}
+.pi2-jems-pill:hover {
+  background: rgba(14, 165, 233, 0.24);
+}
+.pi2-mini-art {
+  color: var(--text-dim);
+  font-size: 0.74rem;
+  padding: 0.1rem 0.22rem;
+  text-decoration: none;
+}
+.pi2-mini-art:hover { color: var(--accent-cyan); }
+.pi2-eval-tabs {
+  display: flex;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+  margin-bottom: 1rem;
+  padding-bottom: 0.6rem;
+  border-bottom: 1px solid var(--border-color);
+}
+.pi2-eval-tab {
+  padding: 0.45rem 0.75rem;
+  border-radius: 8px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-card);
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+.pi2-eval-tab.active {
+  background: rgba(34, 197, 94, 0.16);
+  border-color: var(--ifsc-green-light, #16a34a);
+  color: var(--ifsc-green-light, #16a34a);
+}
+.pi2-cotb-recibo {
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  padding: 0.85rem 1rem;
+}
+.pi2-cotb-meta {
+  display: flex;
+  gap: 0.85rem;
+  flex-wrap: wrap;
+  align-items: center;
+  font-size: 0.8rem;
+  color: var(--text-main);
+  margin-bottom: 0.5rem;
+}
+.pi2-cotb-pre {
+  margin: 0;
+  padding: 0.65rem 0.8rem;
+  border-radius: 6px;
+  background: var(--chip-bg, rgba(15, 23, 42, 0.06));
+  border: 1px solid var(--border-color);
+  font-family: inherit;
+  font-size: 0.8rem;
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 200px;
+  overflow-y: auto;
+  color: var(--text-main);
+}
