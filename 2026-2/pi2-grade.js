@@ -35,6 +35,273 @@
     var n = parseNota(v);
     return n === null ? '' : fmtNota(n);
   }
+  function parseNotaCrit(v) {
+    if (v === null || v === undefined) return null;
+    var s = String(v).trim().replace(',', '.');
+    if (!s) return null;
+    var n = parseFloat(s);
+    return isNaN(n) ? null : Math.max(0, Math.min(2, n));
+  }
+
+  // 5 critérios oficiais da Banca de Apresentação Final (2,0 pts cada = 10,0)
+  var CRITERIOS_BANCA = [
+    {
+      k: 'equipe',
+      rotulo: 'Participação de todos do grupo',
+      rotuloIndiv: 'Autonomia & Defesa Individual',
+      desc: 'Equilíbrio de fala, divisão de papéis e engajamento de cada integrante.',
+      descIndiv: 'Segurança, organização e domínio na condução individual da apresentação.',
+      legadoBool: 'apresentacao_equipe',
+      icone: 'fa-users'
+    },
+    {
+      k: 'cordialidade',
+      rotulo: 'Cordialidade & Postura',
+      desc: 'Respeito, comunicação clara, postura profissional diante da turma e escuta ativa.',
+      legadoBool: null,
+      icone: 'fa-handshake'
+    },
+    {
+      k: 'demo',
+      rotulo: 'Demonstração de Código e/ou Funcionalidades',
+      desc: 'Execução prática do protótipo/sistema ao vivo ou exibição real do código-fonte.',
+      legadoBool: 'apresentacao_demo',
+      icone: 'fa-laptop-code'
+    },
+    {
+      k: 'dominio',
+      rotulo: 'Domínio Técnico, Método & Resultados',
+      desc: 'Clareza sobre o problema, metodologia, experimentos/dados reais e respostas à arguição.',
+      legadoBool: 'apresentacao_dominio',
+      icone: 'fa-brain'
+    },
+    {
+      k: 'tempo',
+      rotulo: 'Gestão do Tempo & Organização Visual',
+      desc: 'Respeito ao limite de até 10 min, encadeamento lógico da fala e clareza dos slides.',
+      legadoBool: 'apresentacao_tempo',
+      icone: 'fa-stopwatch'
+    }
+  ];
+
+  var NIVEIS_BANCA = [
+    { val: '0,0', num: 0, rotulo: 'Não atendeu', cls: 'n0' },
+    { val: '1,0', num: 1, rotulo: 'Parcial', cls: 'n1' },
+    { val: '1,5', num: 1.5, rotulo: 'Bom', cls: 'n2' },
+    { val: '2,0', num: 2, rotulo: 'Excelente', cls: 'n3' }
+  ];
+
+  function lerCriteriosBanca(crit) {
+    var mapa = (crit && crit.apresentacao_criterios && typeof crit.apresentacao_criterios === 'object')
+      ? crit.apresentacao_criterios
+      : {};
+    var out = {};
+    CRITERIOS_BANCA.forEach(function (c) {
+      var item = mapa[c.k] && typeof mapa[c.k] === 'object' ? mapa[c.k] : {};
+      var n = parseNotaCrit(item.nota);
+      out[c.k] = {
+        nota: n === null ? '' : fmtNota(n),
+        num: n,
+        obs: String(item.obs || '').trim()
+      };
+    });
+    return out;
+  }
+
+  function resumoCriteriosBanca(crit) {
+    var dados = lerCriteriosBanca(crit);
+    var preenchidos = 0, comObs = 0, soma = 0;
+    CRITERIOS_BANCA.forEach(function (c) {
+      if (dados[c.k].num !== null) {
+        preenchidos++;
+        soma += dados[c.k].num;
+      }
+      if (dados[c.k].obs) comObs++;
+    });
+    return { dados: dados, preenchidos: preenchidos, comObs: comObs, soma: Math.min(10, Math.round((soma + 1e-9) * 10) / 10) };
+  }
+
+  function renderCriteriosBancaHtml(proj, crit, prefixo) {
+    var indiv = ehIndividualProj(proj);
+    var dados = lerCriteriosBanca(crit);
+    return '<div class="pi2-banca-crit-list">' + CRITERIOS_BANCA.map(function (c, idx) {
+      var item = dados[c.k];
+      var titulo = (indiv && c.rotuloIndiv) ? c.rotuloIndiv : c.rotulo;
+      var desc = (indiv && c.descIndiv) ? c.descIndiv : c.desc;
+      var botoes = NIVEIS_BANCA.map(function (nv) {
+        var ativo = item.num !== null && Math.abs(item.num - nv.num) < 0.01;
+        return '<button type="button" class="pi2-nivel-btn ' + nv.cls + (ativo ? ' active' : '') + '" data-banca-pref="' + prefixo + '" data-banca-k="' + c.k + '" data-banca-val="' + nv.val + '" title="' + nv.rotulo + ' (' + nv.val + ' pts)">' +
+          '<strong>' + nv.val + '</strong><span>' + nv.rotulo + '</span>' +
+        '</button>';
+      }).join('');
+      return '<div class="pi2-banca-crit-card" data-banca-card="' + prefixo + '-' + c.k + '">' +
+        '<div class="pi2-banca-crit-top">' +
+          '<div class="pi2-banca-crit-info">' +
+            '<div class="pi2-banca-crit-title">' +
+              '<span class="pi2-banca-num">' + (idx + 1) + '</span>' +
+              '<i class="fa-solid ' + c.icone + '" style="color:var(--accent-purple,#a855f7);"></i> ' +
+              '<strong>' + esc(titulo) + '</strong>' +
+              '<span class="pi2-banca-max">até 2,0 pts</span>' +
+            '</div>' +
+            '<div class="pi2-banca-crit-desc">' + esc(desc) + '</div>' +
+          '</div>' +
+          '<div class="pi2-banca-crit-score">' +
+            '<div class="pi2-nivel-group">' + botoes + '</div>' +
+            '<input type="text" inputmode="decimal" class="pi2-banca-nota-inp" id="' + prefixo + '-banca-nota-' + c.k + '" data-banca-pref="' + prefixo + '" data-banca-k="' + c.k + '" value="' + esc(item.nota) + '" placeholder="0–2" title="Nota de 0,0 a 2,0 para ' + esc(titulo) + '" />' +
+          '</div>' +
+        '</div>' +
+        '<input type="text" class="pi2-banca-obs-inp" id="' + prefixo + '-banca-obs-' + c.k + '" maxlength="400" value="' + esc(item.obs) + '" placeholder="Registro / observação deste critério (opcional)..." />' +
+      '</div>';
+    }).join('') + '</div>';
+  }
+
+  function ligarCriteriosBanca(raiz, prefixo, selNotaTotal, selStatus, onChange) {
+    function sincronizarBotoes(k, valStr) {
+      var n = parseNotaCrit(valStr);
+      $$('[data-banca-pref="' + prefixo + '"][data-banca-k="' + k + '"].pi2-nivel-btn', raiz).forEach(function (b) {
+        var bn = parseNotaCrit(b.getAttribute('data-banca-val'));
+        b.classList.toggle('active', n !== null && bn !== null && Math.abs(n - bn) < 0.01);
+      });
+    }
+    function recalcularSoma() {
+      var soma = 0, preenchidos = 0;
+      CRITERIOS_BANCA.forEach(function (c) {
+        var inp = $('#' + prefixo + '-banca-nota-' + c.k, raiz);
+        var n = inp ? parseNotaCrit(inp.value) : null;
+        if (n !== null) { soma += n; preenchidos++; }
+      });
+      var badgeSoma = $('#' + prefixo + '-banca-soma-badge', raiz);
+      if (badgeSoma) {
+        badgeSoma.textContent = preenchidos > 0 ? (fmtNota(Math.min(10, soma)) + ' / 10,0 (' + preenchidos + '/5 critérios)') : '0/5 critérios preenchidos';
+      }
+      if (preenchidos > 0) {
+        var nf = fmtNota(Math.min(10, soma));
+        var inpTotal = $(selNotaTotal, raiz);
+        if (inpTotal) inpTotal.value = nf;
+        var selSt = $(selStatus, raiz);
+        if (selSt && selSt.value !== 'ausente') {
+          selSt.value = soma >= 7 ? 'realizada' : 'ajustar';
+        }
+      }
+      if (typeof onChange === 'function') onChange();
+    }
+
+    $$('.pi2-nivel-btn[data-banca-pref="' + prefixo + '"]', raiz).forEach(function (btn) {
+      btn.onclick = function () {
+        var k = btn.getAttribute('data-banca-k');
+        var v = btn.getAttribute('data-banca-val');
+        var inp = $('#' + prefixo + '-banca-nota-' + k, raiz);
+        if (inp) inp.value = v;
+        sincronizarBotoes(k, v);
+        recalcularSoma();
+      };
+    });
+
+    CRITERIOS_BANCA.forEach(function (c) {
+      var inp = $('#' + prefixo + '-banca-nota-' + c.k, raiz);
+      if (!inp) return;
+      inp.addEventListener('input', function () {
+        sincronizarBotoes(c.k, inp.value);
+        recalcularSoma();
+      });
+      inp.addEventListener('blur', function () {
+        var n = parseNotaCrit(inp.value);
+        if (n !== null) inp.value = fmtNota(n);
+        sincronizarBotoes(c.k, inp.value);
+      });
+    });
+
+    var btnTodos = $('#' + prefixo + '-banca-todos-max', raiz);
+    if (btnTodos) {
+      btnTodos.onclick = function () {
+        CRITERIOS_BANCA.forEach(function (c) {
+          var inp = $('#' + prefixo + '-banca-nota-' + c.k, raiz);
+          if (inp) inp.value = '2,0';
+          sincronizarBotoes(c.k, '2,0');
+        });
+        recalcularSoma();
+      };
+    }
+
+    var badgeInit = $('#' + prefixo + '-banca-soma-badge', raiz);
+    if (badgeInit) {
+      var s0 = 0, p0 = 0;
+      CRITERIOS_BANCA.forEach(function (c) {
+        var inp = $('#' + prefixo + '-banca-nota-' + c.k, raiz);
+        var n = inp ? parseNotaCrit(inp.value) : null;
+        if (n !== null) { s0 += n; p0++; }
+      });
+      badgeInit.textContent = p0 > 0 ? (fmtNota(Math.min(10, s0)) + ' / 10,0 (' + p0 + '/5 critérios)') : '0/5 critérios preenchidos';
+    }
+  }
+
+  function coletarCriteriosBanca(raiz, prefixo) {
+    var mapa = {};
+    var legados = { apresentacao_tempo: false, apresentacao_dominio: false, apresentacao_demo: false, apresentacao_equipe: false };
+    CRITERIOS_BANCA.forEach(function (c) {
+      var inpN = $('#' + prefixo + '-banca-nota-' + c.k, raiz);
+      var inpO = $('#' + prefixo + '-banca-obs-' + c.k, raiz);
+      var n = inpN ? parseNotaCrit(inpN.value) : null;
+      var obs = inpO ? inpO.value.trim() : '';
+      mapa[c.k] = { nota: n === null ? '' : fmtNota(n), obs: obs };
+      if (c.legadoBool) legados[c.legadoBool] = n !== null && n >= 1.5;
+    });
+    return { mapa: mapa, legados: legados };
+  }
+
+  // Cronômetro de 10 minutos para uso ao vivo no Painel Rápido da Banca
+  var BANCA_STATE = {
+    ativo: false,
+    filtroDia: 'todos',
+    projetoId: null,
+    segRestantes: 600,
+    rodando: false,
+    intervalId: null
+  };
+
+  function formatarCronometro(seg) {
+    var neg = seg < 0;
+    var abs = Math.abs(seg);
+    var m = Math.floor(abs / 60);
+    var s = abs % 60;
+    return (neg ? '+' : '') + dd(m) + ':' + dd(s);
+  }
+
+  function atualizarDisplayCronometro() {
+    var disp = $('#pi2-banca-timer-display');
+    if (!disp) return;
+    disp.textContent = formatarCronometro(BANCA_STATE.segRestantes);
+    disp.classList.remove('alerta', 'estourado');
+    if (BANCA_STATE.segRestantes < 0) disp.classList.add('estourado');
+    else if (BANCA_STATE.segRestantes <= 120) disp.classList.add('alerta');
+    var btnPlay = $('#pi2-banca-timer-toggle');
+    if (btnPlay) {
+      btnPlay.innerHTML = BANCA_STATE.rodando
+        ? '<i class="fa-solid fa-pause"></i> Pausar'
+        : '<i class="fa-solid fa-play"></i> Iniciar';
+    }
+  }
+
+  function alternarCronometroBanca() {
+    if (BANCA_STATE.rodando) {
+      BANCA_STATE.rodando = false;
+      if (BANCA_STATE.intervalId) { clearInterval(BANCA_STATE.intervalId); BANCA_STATE.intervalId = null; }
+    } else {
+      BANCA_STATE.rodando = true;
+      BANCA_STATE.intervalId = setInterval(function () {
+        BANCA_STATE.segRestantes--;
+        atualizarDisplayCronometro();
+      }, 1000);
+    }
+    atualizarDisplayCronometro();
+  }
+
+  function zerarCronometroBanca() {
+    BANCA_STATE.rodando = false;
+    if (BANCA_STATE.intervalId) { clearInterval(BANCA_STATE.intervalId); BANCA_STATE.intervalId = null; }
+    BANCA_STATE.segRestantes = 600;
+    atualizarDisplayCronometro();
+  }
 
   function pesosAtuais() {
     var p = PI2.pesosGrade || {};
@@ -471,6 +738,303 @@
   }
 
   // =========================================================================
+  // 3B. PAINEL RÁPIDO "AVALIAÇÃO DA BANCA" (DOCENTE) & DETALHE DO ESTUDANTE
+  // =========================================================================
+  function renderCriteriosBancaEstudante(projBruto, crit) {
+    var res = resumoCriteriosBanca(crit);
+    if (res.preenchidos === 0 && res.comObs === 0) return '';
+    var indiv = ehIndividualProj(projBruto);
+    var linhas = CRITERIOS_BANCA.map(function (c, idx) {
+      var item = res.dados[c.k];
+      if (item.num === null && !item.obs) return '';
+      var titulo = (indiv && c.rotuloIndiv) ? c.rotuloIndiv : c.rotulo;
+      var cls = item.num === null ? '' : (item.num >= 1.5 ? 'ok' : (item.num >= 1.0 ? 'warn' : 'low'));
+      return '<div class="pi2-banca-res-item">' +
+        '<div class="pi2-banca-res-top">' +
+          '<span><strong>' + (idx + 1) + '. ' + esc(titulo) + '</strong></span>' +
+          (item.num !== null ? '<span class="pi2-banca-res-pts ' + cls + '">' + fmtNota(item.num) + ' / 2,0</span>' : '') +
+        '</div>' +
+        (item.obs ? '<div class="pi2-banca-res-obs">' + esc(item.obs) + '</div>' : '') +
+      '</div>';
+    }).filter(Boolean).join('');
+    if (!linhas) return '';
+    return '<div class="pi2-banca-res-box">' +
+      '<div class="pi2-banca-res-head"><i class="fa-solid fa-list-check" style="color:var(--accent-purple,#a855f7);"></i> <strong>Critérios da Banca de Apresentação (' + res.preenchidos + '/5)</strong></div>' +
+      '<div class="pi2-banca-res-grid">' + linhas + '</div>' +
+    '</div>';
+  }
+
+  function ordenarParaBanca(projsComAval) {
+    return projsComAval.slice().sort(function (a, b) {
+      function peso(it) {
+        var v = it.vagaApr;
+        if (!v || v.tipo === 'sem_vaga') return 900 + Number(it.projeto.id);
+        if (v.tipo === 'video') return 800 + Number(it.projeto.id);
+        var diaOrd = v.diaId === 'D1' ? 100 : (v.diaId === 'D2' ? 200 : 300);
+        return diaOrd + (Number(v.ordem) || 50);
+      }
+      return peso(a) - peso(b);
+    });
+  }
+
+  function filtrarFilaBanca(ordenados, filtroDia) {
+    if (filtroDia === 'D1') return ordenados.filter(function (it) { return it.vagaApr && it.vagaApr.diaId === 'D1'; });
+    if (filtroDia === 'D2') return ordenados.filter(function (it) { return it.vagaApr && it.vagaApr.diaId === 'D2'; });
+    if (filtroDia === 'outros') return ordenados.filter(function (it) { return !it.vagaApr || it.vagaApr.tipo === 'video' || it.vagaApr.tipo === 'sem_vaga'; });
+    return ordenados;
+  }
+
+  function salvarAvaliacaoBancaRapida(projId, raiz, avancarParaId) {
+    var i = I();
+    if (!i.ehDocente || !i.ehDocente()) return;
+    var aval = (PI2.avaliacoes || []).find(function (a) {
+      return Number(a.projeto) === Number(projId) && (a.tipo === 'objetivos' || !a.tipo);
+    });
+    var critExist = (aval && aval.criterios && typeof aval.criterios === 'object') ? aval.criterios : {};
+    var coletado = coletarCriteriosBanca(raiz, 'painel');
+    var notaN2 = ($('#painel-apresentacao-nota', raiz).value || '').trim().replace('.', ',');
+    var statusN2 = $('#painel-apresentacao-status', raiz).value || 'pendente';
+    var obsN2 = $('#painel-apresentacao-obs', raiz).value.trim();
+
+    var criteriosObj = Object.assign({}, critExist, {
+      apresentacao_status: statusN2,
+      apresentacao_nota: notaN2,
+      apresentacao_tempo: coletado.legados.apresentacao_tempo,
+      apresentacao_dominio: coletado.legados.apresentacao_dominio,
+      apresentacao_demo: coletado.legados.apresentacao_demo,
+      apresentacao_equipe: coletado.legados.apresentacao_equipe,
+      apresentacao_criterios: coletado.mapa,
+      apresentacao_obs: obsN2
+    });
+
+    var payload = {
+      projeto: projId,
+      tipo: 'objetivos',
+      nota: (aval && aval.nota != null) ? String(aval.nota).replace('.', ',') : '',
+      status: (aval && aval.status) ? aval.status : 'pendente',
+      criterios: criteriosObj,
+      parecer: (aval && aval.parecer) ? aval.parecer : ''
+    };
+
+    var btnSalvar = $('#pi2-banca-btn-salvar', raiz);
+    var btnProx = $('#pi2-banca-btn-salvar-prox', raiz);
+    if (btnSalvar) { btnSalvar.disabled = true; btnSalvar.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Salvando…'; }
+    if (btnProx) btnProx.disabled = true;
+
+    i.api('salvarAvaliacao', payload).then(function (res) {
+      var idx = (PI2.avaliacoes || []).findIndex(function (a) { return Number(a.projeto) === Number(projId) && (a.tipo === 'objetivos' || !a.tipo); });
+      var itemSalvo = {
+        id: res.id || ('AV-' + projId + '-OBJETIVOS'),
+        projeto: projId,
+        tipo: 'objetivos',
+        nota: payload.nota,
+        status: payload.status,
+        criterios: criteriosObj,
+        parecer: payload.parecer,
+        avaliador: (PI2.usuario && (PI2.usuario.nome || PI2.usuario.email)) || 'Docente'
+      };
+      if (idx >= 0) PI2.avaliacoes[idx] = Object.assign(PI2.avaliacoes[idx], itemSalvo);
+      else PI2.avaliacoes.push(itemSalvo);
+
+      i.aviso('Banca do Projeto #' + dd(projId) + ' salva' + (notaN2 ? ' (N2: ' + notaN2 + ')' : '') + '!');
+      if (avancarParaId != null) {
+        BANCA_STATE.projetoId = Number(avancarParaId);
+        zerarCronometroBanca();
+      }
+      PI2.renderNotasTab();
+      if (i.redesenhar) i.redesenhar();
+    }).catch(function (err) {
+      if (btnSalvar) { btnSalvar.disabled = false; btnSalvar.innerHTML = '<i class="fa-solid fa-floppy-disk"></i> Salvar Avaliação da Banca'; }
+      if (btnProx) btnProx.disabled = false;
+      i.aviso('Erro ao salvar avaliação da banca: ' + (err.message || err), 'warning');
+    });
+  }
+
+  function renderizarPainelBanca(projsComAval) {
+    var box = $('#pi2-painel-banca');
+    if (!box) return;
+    if (!BANCA_STATE.ativo) { box.innerHTML = ''; return; }
+
+    var i = I();
+    var w = pesosAtuais();
+    var ordenados = ordenarParaBanca(projsComAval);
+    var fila = filtrarFilaBanca(ordenados, BANCA_STATE.filtroDia);
+    if (!fila.length) fila = ordenados;
+
+    var atual = fila.find(function (it) { return Number(it.projeto.id) === Number(BANCA_STATE.projetoId); });
+    if (!atual) {
+      atual = fila.find(function (it) { return it.calc.notas.apresentacao === null; }) || fila[0];
+      if (atual) BANCA_STATE.projetoId = Number(atual.projeto.id);
+    }
+    if (!atual) return;
+
+    var idxAtual = fila.indexOf(atual);
+    var proximo = idxAtual >= 0 && idxAtual + 1 < fila.length ? fila[idxAtual + 1] : null;
+    var p = atual.projeto;
+    var pBruto = atual.bruto;
+    var crit = atual.crit || {};
+    var vagaApr = atual.vagaApr;
+    var membrosLista = integrantes(pBruto);
+    var diasQ = (PI2.apresentacoes && PI2.apresentacoes.dias) || [];
+    var rotD1 = diasQ[0] ? ('Dia ' + String(diasQ[0].data || '').split('-').reverse().slice(0, 2).join('/')) : 'Dia 03/12';
+    var rotD2 = diasQ[1] ? ('Dia ' + String(diasQ[1].data || '').split('-').reverse().slice(0, 2).join('/')) : 'Dia 10/12';
+
+    var countD1 = filtrarFilaBanca(ordenados, 'D1').length;
+    var countD2 = filtrarFilaBanca(ordenados, 'D2').length;
+    var countOut = filtrarFilaBanca(ordenados, 'outros').length;
+    var avaliadosFila = fila.filter(function (it) { return it.calc.notas.apresentacao !== null; }).length;
+
+    var pillsHtml = fila.map(function (it) {
+      var id = Number(it.projeto.id);
+      var ativo = id === Number(p.id);
+      var nApr = it.calc.notas.apresentacao;
+      var subTag = it.vagaApr && it.vagaApr.tipo === 'vaga' ? (it.vagaApr.ordem + 'ª') : (it.vagaApr && it.vagaApr.tipo === 'video' ? 'Vídeo' : '');
+      return '<button type="button" class="pi2-banca-group-pill' + (ativo ? ' active' : '') + (nApr !== null ? ' done' : '') + '" data-banca-select="' + id + '" title="#' + dd(id) + ' ' + esc(it.projeto.title) + '">' +
+        '<span>#' + dd(id) + (subTag ? ' · ' + subTag : '') + '</span>' +
+        '<span class="pi2-banca-pill-st">' + (nApr !== null ? ('✓ ' + fmtNota(nApr)) : '⏳') + '</span>' +
+      '</button>';
+    }).join('');
+
+    box.innerHTML =
+      '<div class="pi2-banca-panel">' +
+        '<div class="pi2-banca-topbar">' +
+          '<div>' +
+            '<div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap;">' +
+              '<span class="proj-id-badge" style="background:rgba(168,85,247,0.18);color:var(--accent-purple,#a855f7);font-weight:700;"><i class="fa-solid fa-person-chalkboard"></i> PAINEL AO VIVO · AVALIAÇÃO DA BANCA (N2 · ' + w.apresentacao + '%)</span>' +
+              '<span style="font-size:0.75rem;color:var(--text-muted);">' + avaliadosFila + '/' + fila.length + ' avaliados neste filtro</span>' +
+            '</div>' +
+            '<div class="pi2-banca-day-filters">' +
+              '<button type="button" class="pi2-banca-day-btn' + (BANCA_STATE.filtroDia === 'todos' ? ' active' : '') + '" data-banca-dia="todos">Todos (' + ordenados.length + ')</button>' +
+              (countD1 ? '<button type="button" class="pi2-banca-day-btn' + (BANCA_STATE.filtroDia === 'D1' ? ' active' : '') + '" data-banca-dia="D1">' + esc(rotD1) + ' (' + countD1 + ')</button>' : '') +
+              (countD2 ? '<button type="button" class="pi2-banca-day-btn' + (BANCA_STATE.filtroDia === 'D2' ? ' active' : '') + '" data-banca-dia="D2">' + esc(rotD2) + ' (' + countD2 + ')</button>' : '') +
+              (countOut ? '<button type="button" class="pi2-banca-day-btn' + (BANCA_STATE.filtroDia === 'outros' ? ' active' : '') + '" data-banca-dia="outros">Vídeo / Outros (' + countOut + ')</button>' : '') +
+            '</div>' +
+          '</div>' +
+
+          // CRONÔMETRO 10 MIN
+          '<div class="pi2-banca-timer-box">' +
+            '<div class="pi2-banca-timer-label"><i class="fa-solid fa-stopwatch"></i> Cronômetro (10 min)</div>' +
+            '<div class="pi2-banca-timer-controls">' +
+              '<span id="pi2-banca-timer-display" class="pi2-banca-timer-disp' + (BANCA_STATE.segRestantes < 0 ? ' estourado' : (BANCA_STATE.segRestantes <= 120 ? ' alerta' : '')) + '">' + formatarCronometro(BANCA_STATE.segRestantes) + '</span>' +
+              '<button type="button" class="btn btn-outline" id="pi2-banca-timer-toggle" style="font-size:0.74rem;padding:0.3rem 0.6rem;">' + (BANCA_STATE.rodando ? '<i class="fa-solid fa-pause"></i> Pausar' : '<i class="fa-solid fa-play"></i> Iniciar') + '</button>' +
+              '<button type="button" class="btn btn-outline" id="pi2-banca-timer-reset" style="font-size:0.74rem;padding:0.3rem 0.55rem;" title="Zerar cronômetro para 10:00"><i class="fa-solid fa-rotate-left"></i></button>' +
+              '<button type="button" class="btn btn-outline" id="pi2-banca-fechar" style="font-size:0.74rem;padding:0.3rem 0.6rem;" title="Fechar painel rápido da banca"><i class="fa-solid fa-xmark"></i> Fechar</button>' +
+            '</div>' +
+          '</div>' +
+        '</div>' +
+
+        // FILA CLICÁVEL DE GRUPOS
+        '<div class="pi2-banca-queue">' + pillsHtml + '</div>' +
+
+        // CABEÇALHO DO GRUPO SELECIONADO
+        '<div class="pi2-banca-proj-head">' +
+          '<div style="min-width:0;flex:1;">' +
+            '<div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;margin-bottom:0.25rem;">' +
+              '<span class="proj-id-badge">#' + dd(p.id) + '</span>' +
+              '<h3 style="margin:0;font-size:1.12rem;color:var(--text-main);">' + esc(p.title) + '</h3>' +
+              (vagaApr && vagaApr.tipo !== 'sem_vaga' ? '<span class="status-tag" style="font-size:0.72rem;padding:0.18rem 0.5rem;background:rgba(168,85,247,0.14);color:var(--accent-purple,#a855f7);border:1px solid rgba(168,85,247,0.35);">' + esc(vagaApr.rotulo) + '</span>' : '') +
+            '</div>' +
+            '<div class="pi2-banca-membros">' +
+              '<i class="fa-solid ' + (ehIndividualProj(pBruto) ? 'fa-user' : 'fa-users') + '" style="color:var(--accent-cyan);"></i> ' +
+              (membrosLista.length ? membrosLista.map(function (m) { return '<span class="pi2-banca-membro-chip">' + esc(m) + '</span>'; }).join('') : '<span>' + esc(p.team || 'Integrantes não informados') + '</span>') +
+            '</div>' +
+          '</div>' +
+          '<div style="display:flex;gap:0.4rem;flex-wrap:wrap;align-items:center;">' +
+            (vagaApr && vagaApr.slides
+              ? '<a href="' + esc(vagaApr.slides) + '" target="_blank" rel="noopener" class="pi2-apr-slides"><i class="fa-solid fa-play"></i> Abrir Slides</a>'
+              : '<button type="button" class="pi2-btn mini" onclick="PI2.abrirModalSlidesApresentacao && PI2.abrirModalSlidesApresentacao(' + p.id + ')"><i class="fa-solid fa-display"></i> Cadastrar slides</button>') +
+            (pBruto.github ? '<a href="' + esc(i.urlSegura ? i.urlSegura(pBruto.github) : pBruto.github) + '" target="_blank" rel="noopener" class="pi2-btn mini"><i class="fa-brands fa-github"></i> GitHub</a>' : '') +
+            (pBruto.overleaf ? '<a href="' + esc(i.urlSegura ? i.urlSegura(pBruto.overleaf) : pBruto.overleaf) + '" target="_blank" rel="noopener" class="pi2-btn mini"><i class="fa-solid fa-file-lines"></i> Artigo</a>' : '') +
+            '<button type="button" class="pi2-btn mini" onclick="openModal(' + p.id + ')"><i class="fa-solid fa-eye"></i> Ficha</button>' +
+          '</div>' +
+        '</div>' +
+
+        // RESUMO DE SOMA + ATALHO TODOS 2,0
+        '<div class="pi2-banca-subbar">' +
+          '<span id="painel-banca-soma-badge" class="pi2-banca-soma-pill">0/5 critérios preenchidos</span>' +
+          '<button type="button" class="pi2-btn mini" id="painel-banca-todos-max" title="Preencher todos os 5 critérios com 2,0 (nota 10,0)"><i class="fa-solid fa-wand-magic-sparkles"></i> Marcar tudo 2,0</button>' +
+        '</div>' +
+
+        // OS 5 CRITÉRIOS INTERATIVOS
+        renderCriteriosBancaHtml(pBruto, crit, 'painel') +
+
+        // FECHAMENTO DA BANCA
+        '<div class="pi2-banca-footer-grid">' +
+          '<div class="pi2-form-group" style="margin:0;">' +
+            '<label for="painel-apresentacao-status">Situação da Apresentação</label>' +
+            '<select id="painel-apresentacao-status" style="font-weight:700;">' +
+              '<option value="pendente"' + (!crit.apresentacao_status || crit.apresentacao_status === 'pendente' ? ' selected' : '') + '>⏳ Aguardando Apresentação</option>' +
+              '<option value="realizada"' + (crit.apresentacao_status === 'realizada' ? ' selected' : '') + '>✔️ Apresentada / Aprovada</option>' +
+              '<option value="ajustar"' + (crit.apresentacao_status === 'ajustar' ? ' selected' : '') + '>⚠️ Apresentada com Ressalvas</option>' +
+              '<option value="ausente"' + (crit.apresentacao_status === 'ausente' ? ' selected' : '') + '>❌ Não Apresentou</option>' +
+            '</select>' +
+          '</div>' +
+          '<div class="pi2-form-group" style="margin:0;">' +
+            '<label for="painel-apresentacao-nota">Nota N2 (0 a 10)</label>' +
+            '<input type="text" id="painel-apresentacao-nota" inputmode="decimal" placeholder="Ex: 9,5" value="' + esc(campoNota(crit.apresentacao_nota)) + '" style="font-size:1.15rem;font-weight:800;text-align:center;" />' +
+          '</div>' +
+          '<div class="pi2-form-group" style="margin:0;grid-column:1 / -1;">' +
+            '<label for="painel-apresentacao-obs">Feedback Geral da Banca (visível aos estudantes no boletim)</label>' +
+            '<textarea id="painel-apresentacao-obs" rows="2" placeholder="Síntese dos pontos fortes da defesa, demonstração e eventuais recomendações...">' + esc(crit.apresentacao_obs || '') + '</textarea>' +
+          '</div>' +
+        '</div>' +
+
+        '<div class="pi2-banca-actions">' +
+          '<button type="button" class="btn btn-primary" id="pi2-banca-btn-salvar" style="background:var(--ifsc-green);color:#fff;font-weight:700;"><i class="fa-solid fa-floppy-disk"></i> Salvar Avaliação da Banca</button>' +
+          (proximo ? '<button type="button" class="btn btn-primary" id="pi2-banca-btn-salvar-prox" style="background:var(--accent-purple,#7c3aed);color:#fff;font-weight:700;"><i class="fa-solid fa-forward-step"></i> Salvar e Próximo (#' + dd(proximo.projeto.id) + ')</button>' : '') +
+        '</div>' +
+      '</div>';
+
+    ligarCriteriosBanca(box, 'painel', '#painel-apresentacao-nota', '#painel-apresentacao-status');
+
+    $('#pi2-banca-timer-toggle', box).onclick = alternarCronometroBanca;
+    $('#pi2-banca-timer-reset', box).onclick = zerarCronometroBanca;
+    $('#pi2-banca-fechar', box).onclick = function () { alternarPainelBanca(false); };
+
+    $$('[data-banca-dia]', box).forEach(function (b) {
+      b.onclick = function () {
+        BANCA_STATE.filtroDia = b.getAttribute('data-banca-dia');
+        renderizarPainelBanca(projsComAval);
+      };
+    });
+    $$('[data-banca-select]', box).forEach(function (b) {
+      b.onclick = function () {
+        BANCA_STATE.projetoId = Number(b.getAttribute('data-banca-select'));
+        zerarCronometroBanca();
+        renderizarPainelBanca(projsComAval);
+      };
+    });
+
+    $('#pi2-banca-btn-salvar', box).onclick = function () {
+      salvarAvaliacaoBancaRapida(p.id, box, null);
+    };
+    if (proximo && $('#pi2-banca-btn-salvar-prox', box)) {
+      $('#pi2-banca-btn-salvar-prox', box).onclick = function () {
+        salvarAvaliacaoBancaRapida(p.id, box, proximo.projeto.id);
+      };
+    }
+  }
+
+  function alternarPainelBanca(forcar) {
+    var i = I();
+    if (!i.ehDocente || !i.ehDocente()) return;
+    BANCA_STATE.ativo = typeof forcar === 'boolean' ? forcar : !BANCA_STATE.ativo;
+    if (!BANCA_STATE.ativo && BANCA_STATE.rodando) alternarCronometroBanca();
+    renderNotasTab();
+  }
+
+  function abrirPainelBancaProjeto(projId) {
+    var i = I();
+    if (!i.ehDocente || !i.ehDocente()) return;
+    BANCA_STATE.ativo = true;
+    BANCA_STATE.projetoId = Number(projId);
+    BANCA_STATE.filtroDia = 'todos';
+    zerarCronometroBanca();
+    if (typeof window.switchTab === 'function') window.switchTab('notas');
+    else renderNotasTab();
+  }
+
+  // =========================================================================
   // 4. GRADE MODULAR DE NOTAS (#tab-notas)
   // =========================================================================
   function renderNotasTab() {
@@ -562,6 +1126,7 @@
           '</div>' +
           '<div style="display:flex;gap:0.45rem;align-items:center;flex-wrap:wrap;">' +
             (isDocente ? (
+              '<button class="btn ' + (BANCA_STATE.ativo ? 'btn-primary' : 'btn-outline') + '" onclick="PI2.alternarPainelBanca()" style="font-size:0.78rem;padding:0.4rem 0.78rem;font-weight:700;' + (BANCA_STATE.ativo ? 'background:var(--accent-purple,#7c3aed);color:#fff;border-color:var(--accent-purple,#7c3aed);' : 'color:var(--accent-purple,#a855f7);border-color:rgba(168,85,247,0.45);') + '" title="Abrir painel rápido da Banca com os 5 critérios e cronômetro de 10 min"><i class="fa-solid fa-person-chalkboard"></i> Avaliação da Banca</button>' +
               '<button class="btn btn-outline" onclick="PI2.abrirModalPesosGrade()" style="font-size:0.78rem;padding:0.4rem 0.75rem;" title="Ajustar pesos percentuais dos 5 blocos"><i class="fa-solid fa-scale-balanced"></i> Pesos</button>' +
               '<button class="btn btn-outline" onclick="PI2.abrirModalParesDocente()" style="font-size:0.78rem;padding:0.4rem 0.75rem;color:var(--accent-cyan);" title="Ver todas as avaliações de pares enviadas pelos grupos"><i class="fa-solid fa-user-group"></i> Pares da Turma</button>' +
               '<button class="btn btn-outline" onclick="PI2.alternarParesSemestreUI()" style="font-size:0.78rem;padding:0.4rem 0.75rem;color:' + (paresAberto() ? 'var(--ifsc-green-light)' : 'var(--text-dim)') + ';" title="Abrir ou fechar avaliação de pares para os estudantes"><i class="fa-solid ' + (paresAberto() ? 'fa-lock-open' : 'fa-lock') + '"></i> Pares: ' + (paresAberto() ? 'Abertos' : 'Fechados') + '</button>' +
@@ -570,6 +1135,9 @@
             '<button class="btn btn-outline" onclick="PI2.sincronizar()" style="font-size:0.78rem;padding:0.4rem 0.75rem;"><i class="fa-solid fa-arrows-rotate"></i> Sincronizar</button>' +
           '</div>' +
         '</div>' +
+
+        // PAINEL RÁPIDO "AVALIAÇÃO DA BANCA" (DOCENTE — 5 CRITÉRIOS + CRONÔMETRO 10 MIN)
+        (isDocente ? '<div id="pi2-painel-banca"></div>' : '') +
 
         // FAIXA DA FÓRMULA PONDERADA
         '<div class="pi2-formula-bar">' +
@@ -594,7 +1162,7 @@
             '</div>' +
             '<div class="pi2-legenda-item">' +
               '<div class="pi2-legenda-tit"><span class="pi2-legenda-dot" style="background:var(--accent-purple,#a855f7);"></span>N2 · Apresentação Final / Banca (' + w.apresentacao + '%)</div>' +
-              '<p>Defesa oral em 03/12 ou 10/12 (ou vídeo gravado no #11): Gestão do Tempo (≤ 10 min), Domínio &amp; Clareza, Demonstração &amp; Resultados experimentais e Postura/Participação da equipe (2,5 pts cada).</p>' +
+              '<p>5 critérios (até 2,0 pts cada = 10,0): Participação de todos do grupo, Cordialidade &amp; Postura, Demonstração de Código/Funcionalidades, Domínio Técnico/Método &amp; Resultados e Gestão do Tempo (≤ 10 min) &amp; Slides.</p>' +
             '</div>' +
             '<div class="pi2-legenda-item">' +
               '<div class="pi2-legenda-tit"><span class="pi2-legenda-dot" style="background:var(--accent-cyan);"></span>N3 · Artigo COTB 2027 / JEMS (' + w.cotb + '%)</div>' +
@@ -650,6 +1218,7 @@
               '</div>' +
             '</div>' +
 
+            renderCriteriosBancaEstudante(meu.bruto, meu.crit) +
             (meu.crit.apresentacao_obs ? '<div class="pi2-feedback-box" style="border-left-color:var(--accent-purple,#a855f7);"><strong><i class="fa-solid fa-person-chalkboard"></i> Feedback da Apresentação:</strong> ' + esc(meu.crit.apresentacao_obs) + '</div>' : '') +
             (meu.crit.cotb_obs ? '<div class="pi2-feedback-box" style="border-left-color:var(--accent-cyan);"><strong><i class="fa-solid fa-file-lines"></i> Feedback Artigo COTB/JEMS:</strong> ' + esc(meu.crit.cotb_obs) + '</div>' : '') +
             (meu.avaliacao && meu.avaliacao.parecer ? '<div class="pi2-feedback-box" style="border-left-color:var(--accent-blue);"><strong><i class="fa-solid fa-comment-dots"></i> Parecer Geral:</strong> ' + esc(meu.avaliacao.parecer) + '</div>' : '') +
@@ -684,7 +1253,7 @@
               '<th style="width:42px;">#</th>' +
               '<th style="min-width:210px;">Projeto, Equipe &amp; Rubricas</th>' +
               '<th style="min-width:92px;text-align:center;" title="Objetivo Geral, 4 Degraus (D1–D4) e Artefatos (Overleaf, GitHub, Diagrama, Pitch)">N1 Projeto<br><small style="font-weight:500;">(' + w.projeto + '%)</small></th>' +
-              '<th style="min-width:110px;text-align:center;" title="Apresentação Final em 03/12 ou 10/12 (Tempo ≤ 10 min, Domínio, Demo/Resultados e Equipe)">N2 Banca<br><small style="font-weight:500;">(' + w.apresentacao + '%)</small></th>' +
+              '<th style="min-width:110px;text-align:center;" title="Apresentação Final em 03/12 ou 10/12 — 5 critérios (2,0 pts cada): Participação do Grupo, Cordialidade & Postura, Demo de Código/Funcionalidades, Domínio Técnico/Resultados e Tempo/Slides">N2 Banca<br><small style="font-weight:500;">(' + w.apresentacao + '%)</small></th>' +
               '<th style="min-width:125px;text-align:center;" title="Artigo submetido ao COTB 2027 (edição do ano que vem, ACM/SBC) + Código ID e texto de confirmação da plataforma JEMS">N3 COTB 2027<br><small style="font-weight:500;">(' + w.cotb + '%)</small></th>' +
               '<th style="min-width:85px;text-align:center;" title="Cumprimento dos prazos das demandas, checkpoints e entregas solicitadas">N4 Pont.<br><small style="font-weight:500;">(' + w.pontualidade + '%)</small></th>' +
               '<th style="min-width:95px;text-align:center;" title="Engajamento e participação na equipe com base na avaliação sigilosa entre integrantes">N5 Pares<br><small style="font-weight:500;">(' + w.participacao + '%)</small></th>' +
@@ -705,18 +1274,22 @@
                 }).join('');
 
                 // Coluna N2 Apresentação
+                var resCritBanca = resumoCriteriosBanca(crit);
                 var slLink = (item.vagaApr && item.vagaApr.slides)
                   ? '<div style="margin-top:0.2rem;"><a href="' + esc(item.vagaApr.slides) + '" target="_blank" rel="noopener" class="pi2-apr-slides" style="font-size:0.68rem;padding:0.12rem 0.42rem;" title="Abrir slides da apresentação"><i class="fa-solid fa-play"></i> Slides</a></div>'
+                  : '';
+                var critTag = resCritBanca.preenchidos > 0
+                  ? '<div style="font-size:0.65rem;color:var(--accent-purple,#a855f7);margin-top:0.1rem;font-weight:600;">' + resCritBanca.preenchidos + '/5 critérios</div>'
                   : '';
                 var colApr = '';
                 if (c.notas.apresentacao !== null) {
                   colApr = '<div title="' + esc(crit.apresentacao_obs || (item.vagaApr ? item.vagaApr.rotulo : '')) + '">' +
-                    badgeNotaMini(c.notas.apresentacao, item.vagaApr && item.vagaApr.tipo !== 'sem_vaga' ? esc(item.vagaApr.texto) : '✔️ Banca') + slLink + '</div>';
+                    badgeNotaMini(c.notas.apresentacao, item.vagaApr && item.vagaApr.tipo !== 'sem_vaga' ? esc(item.vagaApr.texto) : '✔️ Banca') + critTag + slLink + '</div>';
                 } else if (item.vagaApr && item.vagaApr.tipo !== 'sem_vaga') {
                   colApr = '<div><span class="status-tag" style="font-size:0.69rem;padding:0.2rem 0.45rem;background:rgba(168,85,247,0.14);color:var(--accent-purple,#a855f7);border:1px solid rgba(168,85,247,0.35);white-space:nowrap;" title="' + esc(item.vagaApr.rotulo) + '">' +
-                    '<i class="fa-solid ' + (item.vagaApr.tipo === 'video' ? 'fa-video' : 'fa-calendar-day') + '"></i> ' + esc(item.vagaApr.texto) + '</span>' + slLink + '</div>';
+                    '<i class="fa-solid ' + (item.vagaApr.tipo === 'video' ? 'fa-video' : 'fa-calendar-day') + '"></i> ' + esc(item.vagaApr.texto) + '</span>' + critTag + slLink + '</div>';
                 } else {
-                  colApr = '<div><span style="font-size:0.72rem;color:var(--text-dim);">⏳ Sem vaga</span>' + slLink + '</div>';
+                  colApr = '<div><span style="font-size:0.72rem;color:var(--text-dim);">⏳ Sem vaga</span>' + critTag + slLink + '</div>';
                 }
 
                 // Coluna N3 COTB / JEMS
@@ -795,6 +1368,10 @@
           '</table>' +
         '</div>' +
       '</div>';
+
+    if (isDocente && BANCA_STATE.ativo) {
+      renderizarPainelBanca(projsComAval);
+    }
   }
 
   // =========================================================================
@@ -967,23 +1544,21 @@
                 '<option value="ausente"' + (crit.apresentacao_status === 'ausente' ? ' selected' : '') + '>❌ Não Apresentou</option>' +
               '</select>' +
             '</div>' +
-            '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;margin-bottom:0.85rem;font-size:0.82rem;color:var(--text-muted);">' +
+            '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;margin-bottom:0.75rem;font-size:0.82rem;color:var(--text-muted);">' +
               '<span style="display:inline-flex;align-items:center;gap:0.5rem;flex-wrap:wrap;"><i class="fa-regular fa-calendar" style="color:var(--accent-purple,#a855f7);"></i> <strong>Agendamento:</strong> ' + (vagaApr && vagaApr.tipo !== 'sem_vaga' ? esc(vagaApr.rotulo) : 'Ainda sem vaga marcada') +
                 (vagaApr && vagaApr.slides
                   ? ' <a href="' + esc(vagaApr.slides) + '" target="_blank" rel="noopener" class="pi2-apr-slides"><i class="fa-solid fa-play"></i> Abrir Slides da Equipe</a>'
                   : ' <button type="button" class="pi2-btn mini" onclick="PI2.abrirModalSlidesApresentacao && PI2.abrirModalSlidesApresentacao(' + projId + ')"><i class="fa-solid fa-display"></i> Cadastrar slides</button>') +
               '</span>' +
-              '<button type="button" class="btn btn-outline" id="pi2-btn-calc-n2" style="font-size:0.74rem;padding:0.25rem 0.6rem;color:var(--accent-purple,#a855f7);border-color:rgba(168,85,247,0.45);"><i class="fa-solid fa-calculator"></i> Calcular N2 (2,5 pts por critério)</button>' +
+              '<span style="display:inline-flex;align-items:center;gap:0.45rem;flex-wrap:wrap;">' +
+                '<span id="modal-banca-soma-badge" class="pi2-banca-soma-pill">0/5 critérios preenchidos</span>' +
+                '<button type="button" class="pi2-btn mini" id="modal-banca-todos-max" title="Marcar todos os 5 critérios com 2,0"><i class="fa-solid fa-wand-magic-sparkles"></i> Tudo 2,0</button>' +
+              '</span>' +
             '</div>' +
-            '<div class="pi2-checklist-grid" style="margin-bottom:0.85rem;">' +
-              '<label class="pi2-check-item"><input type="checkbox" id="crit-apresentacao-tempo"' + (crit.apresentacao_tempo ? ' checked' : '') + ' /><span><strong>Gestão do Tempo:</strong> Respeitou o limite de até 10 min</span></label>' +
-              '<label class="pi2-check-item"><input type="checkbox" id="crit-apresentacao-dominio"' + (crit.apresentacao_dominio ? ' checked' : '') + ' /><span><strong>Domínio &amp; Clareza:</strong> Explicou problema, objetivos e método</span></label>' +
-              '<label class="pi2-check-item"><input type="checkbox" id="crit-apresentacao-demo"' + (crit.apresentacao_demo ? ' checked' : '') + ' /><span><strong>Demonstração &amp; Resultados:</strong> Protótipo funcional e dados</span></label>' +
-              '<label class="pi2-check-item"><input type="checkbox" id="crit-apresentacao-equipe"' + (crit.apresentacao_equipe ? ' checked' : '') + ' /><span>' + (ehIndividualProj(proj) ? '<strong>Postura, Autonomia &amp; Respostas à Banca:</strong> Segurança e domínio na defesa individual' : '<strong>Postura &amp; Equipe:</strong> Participação equilibrada e respostas') + '</span></label>' +
-            '</div>' +
-            '<div style="display:grid;grid-template-columns:160px 1fr;gap:0.75rem;align-items:start;">' +
-              '<div class="pi2-form-group" style="margin:0;"><label for="crit-apresentacao-nota">Nota N2 (0 a 10)</label><input type="text" id="crit-apresentacao-nota" placeholder="Ex: 9,5" value="' + esc(campoNota(crit.apresentacao_nota)) + '" style="font-size:1.1rem;font-weight:700;text-align:center;" /></div>' +
-              '<div class="pi2-form-group" style="margin:0;"><label for="crit-apresentacao-obs">Feedback da Banca (visível aos estudantes)</label><textarea id="crit-apresentacao-obs" rows="3" placeholder="Pontos fortes da defesa, demonstração e recomendações da banca...">' + esc(crit.apresentacao_obs || '') + '</textarea></div>' +
+            renderCriteriosBancaHtml(proj, crit, 'modal') +
+            '<div style="display:grid;grid-template-columns:160px 1fr;gap:0.75rem;align-items:start;margin-top:0.85rem;">' +
+              '<div class="pi2-form-group" style="margin:0;"><label for="crit-apresentacao-nota">Nota N2 (0 a 10)</label><input type="text" id="crit-apresentacao-nota" inputmode="decimal" placeholder="Ex: 9,5" value="' + esc(campoNota(crit.apresentacao_nota)) + '" style="font-size:1.1rem;font-weight:700;text-align:center;" /></div>' +
+              '<div class="pi2-form-group" style="margin:0;"><label for="crit-apresentacao-obs">Feedback Geral da Banca (visível aos estudantes)</label><textarea id="crit-apresentacao-obs" rows="3" placeholder="Pontos fortes da defesa, demonstração e recomendações da banca...">' + esc(crit.apresentacao_obs || '') + '</textarea></div>' +
             '</div>' +
           '</div>' +
         '</div>' +
@@ -1146,20 +1721,7 @@
       };
     }
 
-    var btnN2 = $('#pi2-btn-calc-n2', corpo);
-    if (btnN2) {
-      btnN2.onclick = function () {
-        var pts = 0;
-        ['tempo', 'dominio', 'demo', 'equipe'].forEach(function (k) {
-          if ($('#crit-apresentacao-' + k, corpo).checked) pts += 2.5;
-        });
-        var nf = pts.toFixed(1).replace('.', ',');
-        $('#crit-apresentacao-nota', corpo).value = nf;
-        $('#crit-apresentacao-status', corpo).value = pts >= 7 ? 'realizada' : 'ajustar';
-        atualizarPreviaFinal();
-        i.aviso('N2 (Apresentação) calculada: ' + nf);
-      };
-    }
+    ligarCriteriosBanca(corpo, 'modal', '#crit-apresentacao-nota', '#crit-apresentacao-status', atualizarPreviaFinal);
 
     // Carregar avaliações de pares do grupo via API docente
     i.api('paresPainelDocente').then(function (res) {
@@ -1225,6 +1787,7 @@
         if (aId && v) participacaoMap[aId] = v.replace('.', ',');
       });
 
+      var bancaModal = coletarCriteriosBanca(corpo, 'modal');
       var criteriosObj = {
         geral_status: $('#pi2-eval-geral-status', corpo).value,
         geral_verbo: $('#crit-geral-verbo', corpo).checked,
@@ -1249,10 +1812,11 @@
         pitch_obs: $('#crit-pitch-obs', corpo).value.trim(),
         apresentacao_status: $('#crit-apresentacao-status', corpo).value,
         apresentacao_nota: ($('#crit-apresentacao-nota', corpo).value || '').trim().replace('.', ','),
-        apresentacao_tempo: $('#crit-apresentacao-tempo', corpo).checked,
-        apresentacao_dominio: $('#crit-apresentacao-dominio', corpo).checked,
-        apresentacao_demo: $('#crit-apresentacao-demo', corpo).checked,
-        apresentacao_equipe: $('#crit-apresentacao-equipe', corpo).checked,
+        apresentacao_tempo: bancaModal.legados.apresentacao_tempo,
+        apresentacao_dominio: bancaModal.legados.apresentacao_dominio,
+        apresentacao_demo: bancaModal.legados.apresentacao_demo,
+        apresentacao_equipe: bancaModal.legados.apresentacao_equipe,
+        apresentacao_criterios: bancaModal.mapa,
         apresentacao_obs: $('#crit-apresentacao-obs', corpo).value.trim(),
         cotb_status: $('#crit-cotb-status', corpo).value,
         cotb_nota: ($('#crit-cotb-nota', corpo).value || '').trim().replace('.', ','),
@@ -1308,6 +1872,9 @@
   PI2.abrirModalPesosGrade = abrirModalPesosGrade;
   PI2.alternarParesSemestreUI = alternarParesSemestreUI;
   PI2.abrirModalParesDocente = abrirModalParesDocente;
+  PI2.alternarPainelBanca = alternarPainelBanca;
+  PI2.abrirPainelBancaProjeto = abrirPainelBancaProjeto;
+  PI2.CRITERIOS_BANCA = CRITERIOS_BANCA;
 
   if ($('#tab-notas') && $('#tab-notas').classList.contains('active')) {
     renderNotasTab();

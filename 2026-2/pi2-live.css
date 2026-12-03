@@ -1632,3 +1632,425 @@ body.is-docente .tab-content.docente-only.active,
   color: var(--text-muted);
   line-height: 1.45;
 }
+
+/* ==========================================================================
+   AVALIAÇÃO DA BANCA POR 5 CRITÉRIOS + PAINEL AO VIVO (N2)
+   ========================================================================== */
+.pi2-banca-panel {
+  background: linear-gradient(135deg, rgba(168, 85, 247, 0.09) 0%, var(--bg-card) 42%);
+  border: 1px solid rgba(168, 85, 247, 0.42);
+  border-left: 5px solid var(--accent-purple, #a855f7);
+  border-radius: var(--radius-md);
+  padding: 1.15rem 1.25rem;
+  margin-bottom: 1.35rem;
+  box-shadow: var(--shadow-glass);
+}
+.pi2-banca-topbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.85rem;
+}
+.pi2-banca-day-filters {
+  display: flex;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+  margin-top: 0.5rem;
+}
+.pi2-banca-day-btn {
+  padding: 0.28rem 0.65rem;
+  font-size: 0.74rem;
+  font-weight: 700;
+  border-radius: 999px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-surface);
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.pi2-banca-day-btn.active {
+  background: var(--accent-purple, #7c3aed);
+  border-color: var(--accent-purple, #7c3aed);
+  color: #fff;
+}
+.pi2-banca-timer-box {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.3rem;
+}
+.pi2-banca-timer-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+.pi2-banca-timer-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+.pi2-banca-timer-disp {
+  font-family: 'Fira Code', monospace;
+  font-size: 1.25rem;
+  font-weight: 800;
+  padding: 0.22rem 0.65rem;
+  border-radius: 8px;
+  background: rgba(168, 85, 247, 0.16);
+  color: var(--accent-purple, #c084fc);
+  border: 1px solid rgba(168, 85, 247, 0.35);
+  min-width: 78px;
+  text-align: center;
+}
+[data-theme="light"] .pi2-banca-timer-disp {
+  color: #7c3aed;
+}
+.pi2-banca-timer-disp.alerta {
+  background: rgba(245, 158, 11, 0.18);
+  color: var(--accent-amber);
+  border-color: rgba(245, 158, 11, 0.45);
+}
+.pi2-banca-timer-disp.estourado {
+  background: rgba(239, 68, 68, 0.2);
+  color: #f87171;
+  border-color: rgba(239, 68, 68, 0.55);
+  animation: pi2BancaPulse 1s ease-in-out infinite;
+}
+[data-theme="light"] .pi2-banca-timer-disp.estourado {
+  color: #dc2626;
+}
+@keyframes pi2BancaPulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.55; }
+}
+.pi2-banca-queue {
+  display: flex;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+  padding: 0.65rem;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  margin-bottom: 0.9rem;
+}
+.pi2-banca-group-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.32rem 0.62rem;
+  border-radius: 8px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-card);
+  color: var(--text-main);
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.pi2-banca-group-pill:hover {
+  border-color: var(--accent-purple, #a855f7);
+}
+.pi2-banca-group-pill.done {
+  border-color: rgba(34, 197, 94, 0.4);
+  background: rgba(34, 197, 94, 0.08);
+}
+.pi2-banca-group-pill.active {
+  background: var(--accent-purple, #7c3aed);
+  border-color: var(--accent-purple, #7c3aed);
+  color: #fff;
+  box-shadow: 0 4px 12px rgba(124, 58, 237, 0.3);
+}
+.pi2-banca-pill-st {
+  font-size: 0.7rem;
+  opacity: 0.9;
+}
+.pi2-banca-proj-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.85rem;
+  flex-wrap: wrap;
+  padding: 0.8rem 0.95rem;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  margin-bottom: 0.75rem;
+}
+.pi2-banca-membros {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+.pi2-banca-membro-chip {
+  padding: 0.12rem 0.48rem;
+  border-radius: 999px;
+  background: rgba(6, 182, 212, 0.12);
+  border: 1px solid rgba(6, 182, 212, 0.28);
+  color: var(--text-main);
+  font-size: 0.73rem;
+  font-weight: 600;
+}
+.pi2-banca-subbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 0.65rem;
+}
+.pi2-banca-soma-pill {
+  font-size: 0.76rem;
+  font-weight: 700;
+  padding: 0.22rem 0.6rem;
+  border-radius: 999px;
+  background: rgba(168, 85, 247, 0.15);
+  color: var(--accent-purple, #c084fc);
+  border: 1px solid rgba(168, 85, 247, 0.35);
+}
+[data-theme="light"] .pi2-banca-soma-pill {
+  color: #7c3aed;
+}
+
+/* Cards individuais dos 5 critérios (usados no Painel da Banca e no Modal N2) */
+.pi2-banca-crit-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+.pi2-banca-crit-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: 9px;
+  padding: 0.7rem 0.85rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.pi2-banca-crit-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+.pi2-banca-crit-info {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+.pi2-banca-crit-title {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+  font-size: 0.86rem;
+  color: var(--text-main);
+}
+.pi2-banca-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: rgba(168, 85, 247, 0.18);
+  color: var(--accent-purple, #c084fc);
+  font-size: 0.72rem;
+  font-weight: 800;
+  flex-shrink: 0;
+}
+[data-theme="light"] .pi2-banca-num {
+  color: #7c3aed;
+}
+.pi2-banca-max {
+  font-size: 0.68rem;
+  color: var(--text-dim);
+  font-weight: 600;
+}
+.pi2-banca-crit-desc {
+  font-size: 0.74rem;
+  color: var(--text-muted);
+  margin-top: 0.18rem;
+  line-height: 1.35;
+}
+.pi2-banca-crit-score {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+.pi2-nivel-group {
+  display: inline-flex;
+  gap: 0.25rem;
+  flex-wrap: wrap;
+}
+.pi2-nivel-btn {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1.1;
+  padding: 0.26rem 0.48rem;
+  border-radius: 7px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-card);
+  color: var(--text-muted);
+  cursor: pointer;
+  font-size: 0.72rem;
+  min-width: 54px;
+  transition: all 0.14s ease;
+}
+.pi2-nivel-btn strong {
+  font-size: 0.78rem;
+  color: var(--text-main);
+}
+.pi2-nivel-btn span {
+  font-size: 0.6rem;
+  white-space: nowrap;
+}
+.pi2-nivel-btn:hover {
+  border-color: var(--accent-purple, #a855f7);
+}
+.pi2-nivel-btn.n0.active {
+  background: rgba(239, 68, 68, 0.18);
+  border-color: #ef4444;
+  color: #f87171;
+}
+.pi2-nivel-btn.n1.active {
+  background: rgba(245, 158, 11, 0.18);
+  border-color: #f59e0b;
+  color: var(--accent-amber);
+}
+.pi2-nivel-btn.n2.active {
+  background: rgba(6, 182, 212, 0.18);
+  border-color: #06b6d4;
+  color: var(--accent-cyan);
+}
+.pi2-nivel-btn.n3.active {
+  background: rgba(34, 197, 94, 0.2);
+  border-color: #22c55e;
+  color: var(--ifsc-green-light);
+}
+[data-theme="light"] .pi2-nivel-btn.n0.active { color: #dc2626; }
+[data-theme="light"] .pi2-nivel-btn.n3.active { color: #15803d; }
+.pi2-nivel-btn.active strong {
+  color: inherit;
+}
+.pi2-banca-nota-inp {
+  width: 58px;
+  padding: 0.34rem 0.35rem;
+  border-radius: 7px;
+  border: 1px solid var(--border-color);
+  background: var(--input-bg);
+  color: var(--text-main);
+  font-size: 0.88rem;
+  font-weight: 800;
+  text-align: center;
+}
+.pi2-banca-obs-inp {
+  width: 100%;
+  padding: 0.38rem 0.65rem;
+  border-radius: 7px;
+  border: 1px solid var(--border-color);
+  background: var(--input-bg);
+  color: var(--text-main);
+  font-size: 0.78rem;
+}
+.pi2-banca-footer-grid {
+  display: grid;
+  grid-template-columns: 1fr 160px;
+  gap: 0.75rem;
+  margin-top: 0.85rem;
+}
+.pi2-banca-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.55rem;
+  flex-wrap: wrap;
+  margin-top: 0.85rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--border-color);
+}
+
+/* Detalhamento dos 5 critérios no boletim do estudante */
+.pi2-banca-res-box {
+  margin-top: 0.85rem;
+  padding: 0.75rem 0.9rem;
+  border-radius: 8px;
+  background: var(--bg-surface);
+  border: 1px solid rgba(168, 85, 247, 0.3);
+  border-left: 4px solid var(--accent-purple, #a855f7);
+}
+.pi2-banca-res-head {
+  font-size: 0.8rem;
+  color: var(--text-main);
+  margin-bottom: 0.5rem;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.pi2-banca-res-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 0.5rem;
+}
+.pi2-banca-res-item {
+  padding: 0.48rem 0.6rem;
+  border-radius: 6px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  font-size: 0.75rem;
+}
+.pi2-banca-res-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--text-main);
+}
+.pi2-banca-res-pts {
+  font-weight: 800;
+  font-size: 0.73rem;
+  padding: 0.1rem 0.42rem;
+  border-radius: 999px;
+  white-space: nowrap;
+  background: var(--chip-bg);
+}
+.pi2-banca-res-pts.ok {
+  background: rgba(34, 197, 94, 0.15);
+  color: var(--ifsc-green-light);
+}
+.pi2-banca-res-pts.warn {
+  background: rgba(245, 158, 11, 0.15);
+  color: var(--accent-amber);
+}
+.pi2-banca-res-pts.low {
+  background: rgba(239, 68, 68, 0.15);
+  color: #f87171;
+}
+[data-theme="light"] .pi2-banca-res-pts.ok { color: #15803d; }
+[data-theme="light"] .pi2-banca-res-pts.low { color: #dc2626; }
+.pi2-banca-res-obs {
+  margin-top: 0.28rem;
+  color: var(--text-muted);
+  line-height: 1.38;
+}
+
+@media (max-width: 640px) {
+  .pi2-banca-timer-box {
+    align-items: flex-start;
+    width: 100%;
+  }
+  .pi2-banca-footer-grid {
+    grid-template-columns: 1fr;
+  }
+  .pi2-banca-actions .btn {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+}
