@@ -229,6 +229,11 @@ no GitHub **não** atualiza o backend.
 - A pasta fica dentro do Google Drive. Arquivos `Icon` e `.DS_Store` são lixo do macOS e estão no `.gitignore`.
 - Mensagens de commit em português, no padrão `tipo(escopo): descrição` (`feat`, `fix`, `chore`, `docs`).
 
+- **03/12/2026 (Mural de Recados + atalhos A+B na tela inicial)** — Correção completa do Mural de Recados e novos pontos de entrada para estudantes (`apps-script/Code.gs`, `2026-2/pi2-live.js?v=4.3`, `2026-2/pi2-live.css?v=4.1`, `2026-2/index.html`):
+  - **Backend (`Code.gs`)**: `dadosPublicos_()` (`GET`) agora devolve recados gerais da turma sem expor e-mails (`recadosPublicos_()`); `lerRecados_(usuario)` usa `getDisplayValues()`, filtra por permissão e devolve `podeExcluir` booleano sem vazar `autorEmail`; `salvarRecado_()` e `excluirRecado_()` agora exigem usuário ativo, usam `comTrava_()`, `seguro_()`, `url_()`, bloqueiam categoria `aviso` para alunos e retornam a lista atualizada; `instalar()` garante a aba `recados`. **Exige colar o `Code.gs` atualizado no Apps Script e publicar nova versão.**
+  - **Frontend (`pi2-live.js`, `index.html`, `pi2-live.css`)**: `carregarRecados()` só chama `api('listarRecados')` com `tokenValido()`, sincroniza após login (`_entrarComToken`), ao abrir a aba `3. Mural` (`switchTab`) e no botão Sincronizar; `salvarRecadoModal()` e `excluirRecado()` agora aguardam confirmação real do servidor (fim do falso positivo só no `localStorage`); ordenação cronológica correta (`timestampRecado`); fim do bug que ocultava recados de alunos com categoria padrão `aviso` no filtro "Gerais da Turma"; `formatarBotaoLinkMural()` valida links com `urlSegura()`.
+  - **Atalhos A+B**: faixa compacta `#pi2-mural-atalho` no topo da aba `1. Projetos` (preview do último recado + botões `Ver mural` e `Deixar recado`), badge contador `#badge-mural-count` na aba `3. Mural`, botão `Novo Recado` no cabeçalho `#pi2-auth` para estudantes ativos e botão `Recado` nos cards/modal de projeto.
+
 - **02/12/2026 (grade modular + COTB/JEMS + pares)** — Evolução da aba `Avaliações & Notas` para 5 blocos ponderados independentes (`2026-2/pi2-grade.js?v=1.0`, `pi2-live.js?v=4.0`, `pi2-live.css?v=3.8`, `apps-script/Code.gs`): N1 Projeto/Rubricas (20%), N2 Apresentação Final (30%), N3 Submissão COTB/JEMS (30%), N4 Pontualidade (10%) e N5 Participação & Pares (10%) — pesos editáveis pelo docente (`salvarPesosGrade`) com cálculo automático da Nota Final (Parcial/Final). Estudantes registram ID JEMS + texto de confirmação direto na coluna `paper4` (`registrarCotb`) e avaliam sigilosamente os integrantes do grupo (`salvarParesGrupo`, `meusParesGrupo`, `paresPainelDocente`, `alternarParesSemestre`). **Exige colar o `Code.gs` atualizado no Apps Script e publicar nova versão** para ativar `registrarCotb`, `salvarPesosGrade` e a aba `pares_semestre`.
 
 - **02/12/2026 (tarde)** — Avaliação da Apresentação Final (03/12 e 10/12) integrada na aba `Avaliações & Notas` (`2026-2/pi2-live.js?v=3.9`, `2026-2/pi2-apresentacoes.js?v=1.1`): nova coluna `Apresentação` na tabela (exibe a vaga agendada ou a nota lançada), KPI de apresentações avaliadas, bloco dedicado no card do estudante logado, botão rápido `Banca` e Bloco 4 no modal de avaliação (`apresentacao_status`, `apresentacao_nota`, 4 checkboxes e `apresentacao_obs`, persistidos dentro de `criterios` no `salvarAvaliacao` sem exigir alteração no `Code.gs`).
@@ -373,7 +378,36 @@ no GitHub **não** atualiza o backend.
 - **06/10/2026** — Raio-X: quadro calculado no topo. Os blocos 1 a 3 continuam sendo texto
   redigido à mão (em 23/09) e estão marcados como tal.
 
+## Decisões — divulgação das apresentações
+
+- **03/12/2026 (nomes sequenciais)** — As seis imagens em `2026-2/banners-apresentacoes/` foram renomeadas para `banner-apresentacoes-finais-v1.png` até `banner-apresentacoes-finais-v6.png`, em ordem de criação: convite inicial, três trabalhos, dez trabalhos ilustrados, padrão SNCT, título final com marca e versão simplificada. Os prompts mantêm seus nomes anteriores. A versão simplificada mais recente agora é a v6.
+
+- **03/12/2026 (v4 e organização)** — Simplificação aplicada em `2026-2/banners-apresentacoes/banner-info24-apresentacoes-finais-v4-limpo.png`: título único, bloco consolidado de datas/horário, dez cartões ilustrados, convite e marca IFSC no rodapé. Removidos textos repetidos e ornamentos. A pedido do docente, todos os banners e prompts antes soltos em `2026-2/` foram movidos para `2026-2/banners-apresentacoes/`; os caminhos históricos abaixo devem ser lidos com esse novo diretório.
+
+- **03/12/2026 (versão 3 escolhida)** — A partir do banner ilustrado preferido pelo docente, criado `2026-2/banner-info24-apresentacoes-finais-v3.png`: título “Projeto Integrador II — Apresentações finais”, convite mantido no rodapé e identificação INFO24/2026-2 com referência ao logotipo oficial horizontal do IFSC Garopaba do acervo SNCT. Datas, horário e dez trabalhos preservados. Prompt salvo em arquivo homônimo `-prompt.txt`. Versões anteriores mantidas.
+
+- **03/12/2026 (versão 2, padrão SNCT)** — Nova alternativa em `2026-2/banner-info24-todos-projetos-v2-padrao-snct.png`, baseada na organização da primeira página dos cartazes de programação A3 da SNCT: cabeçalho, faixas de seção, tipografia e lista em duas colunas, adaptados ao verde IFSC. Dez títulos, duas sessões, horário conferido. Banner ilustrado anterior preservado para escolha; prompt em `2026-2/banner-info24-todos-projetos-v2-padrao-snct-prompt.txt`.
+
+- **03/12/2026 (todos os títulos)** — A pedido do docente, novo convite reúne os dez títulos regulares sem associá-los a uma data: primeira sessão em 03/12 e segunda em 10/12, ambas das 13h30 às 15h20. Arte: `2026-2/banner-info24-todos-projetos-03-e-10-dezembro-2026.png`; prompt: `2026-2/banner-info24-todos-projetos-prompt.txt`. Versões anteriores preservadas.
+
+- **03/12/2026 (banner com trabalhos)** — Consulta atual à API confirmou os grupos #02, #08 e #07 em 03/12; #01, #03, #04, #05 e #10 em 10/12; #06 e #09 sem vaga. Nova arte em `2026-2/banner-apresentacoes-info24-03-dezembro-projetos.png`, com os três títulos de hoje e lembrete de 10/12. Prompt em arquivo de mesmo nome com sufixo `-prompt.txt`. Corrigida apenas na arte a grafia “Ataptativo” para “Adaptativo”.
+
+- **03/12/2026** — Banner de convite da INFO24 salvo em `2026-2/banner-apresentacoes-info24-03-e-10-dezembro-2026.png`, gerado com `image_gen`. Datas: 03 e 10/12/2026, quintas-feiras, das 13h30 às 15h20. Prompt preservado no arquivo `2026-2/banner-apresentacoes-info24-prompt.txt`.
+
 ## Pendências
+
+- Renomeação sequencial das seis imagens: concluída.
+
+- Banner v4 simplificado e organização dos banners: concluídos; arquivos reunidos em `2026-2/banners-apresentacoes/`.
+
+- Revisão do banner ilustrado v3: geração e salvamento concluídos.
+
+- Escolha do docente entre os dois banners com todos os títulos: ilustrado original e versão 2 no padrão de organização da SNCT; ambos salvos.
+
+- Banner com todos os títulos e duas sessões: concluído e salvo em 03/12/2026.
+
+- Banner INFO24 de 03 e 10/12: arte concluída e salva; nenhuma pendência de geração.
+- Banner com os trabalhos confirmados de 03/12: concluído após consulta à API; nenhuma pendência de geração.
 
 - [ ] Apresentações finais: republicar o `Code.gs` de 02/12/2026 (nova versão) e publicar a demanda geral avisando a turma. Depois de 10/12, retirar o quadro (apagar a tag `pi2-apresentacoes.js` do `index.html`) ou trocar as datas em `APRESENTACOES`.
 - [ ] **Privacidade das avaliações**: o `GET` público (`lerAvaliacoesPublicas_`) devolve nota, rubricas e parecer de todos os grupos, sem login, o que contraria a regra 9. Avaliar devolver só no `POST` autenticado (docente: todas; aluno: as do próprio projeto).

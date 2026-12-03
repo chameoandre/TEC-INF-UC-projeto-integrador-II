@@ -20,6 +20,9 @@
     links: [],        // links extras dos projetos: {id, projeto, nome, url}
     avaliacoes: [],   // avaliações de rubricas pedagógicas
     demandas: [],     // demandas e checkpoints (gerais ou direcionadas por grupo)
+    recados: [],      // recados do mural da turma
+    _recadosServidor: false,
+    _recadosAuthCarregados: false,
     pesosGrade: { cotb: 30, apresentacao: 30, projeto: 20, pontualidade: 10, participacao: 10 },
     paresSemestre: { aberto: true, porProjeto: {} },
     paresDocente: null,
@@ -345,6 +348,11 @@ function linhasParaProjetos(linhas) {
     if ($('#tab-demandas') && ($('#tab-demandas').classList.contains('active') || PI2._demandasRenderizado)) {
       renderDemandasTab();
     }
+    if (typeof renderizarAtalhoMuralInicio === 'function') renderizarAtalhoMuralInicio();
+    if (typeof atualizarBadgeMural === 'function') atualizarBadgeMural();
+    if ($('#tab-mural') && $('#tab-mural').classList.contains('active') && typeof renderizarMural === 'function') {
+      renderizarMural();
+    }
     if (PI2._modalProjeto) complementarModalProjeto(PI2._modalProjeto);
   }
 
@@ -375,6 +383,11 @@ function linhasParaProjetos(linhas) {
       PI2.links = d.links || [];
       PI2.avaliacoes = d.avaliacoes || [];
       PI2.demandas = d.demandas || [];
+      if (Array.isArray(d.recados) && (!tokenValido() || !PI2._recadosAuthCarregados)) {
+        PI2.recados = d.recados.map(normalizarRecado).filter(Boolean);
+        PI2._recadosServidor = true;
+        salvarRecadosLocal(PI2.recados);
+      }
       PI2.apresentacoes = d.apresentacoes || null;
       if (d.pesosGrade) PI2.pesosGrade = d.pesosGrade;
       if (d.paresSemestre) PI2.paresSemestre = d.paresSemestre;
@@ -408,6 +421,7 @@ function linhasParaProjetos(linhas) {
     if (icone) icone.className = 'fa-solid fa-spinner fa-spin';
     if (botao) botao.disabled = true;
     return carregar(false).then(function () {
+      if (tokenValido() && typeof carregarRecados === 'function') carregarRecados(true);
       if (icone) icone.className = 'fa-solid fa-rotate';
       if (botao) botao.disabled = false;
     });
@@ -520,6 +534,7 @@ function linhasParaProjetos(linhas) {
         guardarSessao(jwt, d.usuario);
       }
       desenharAuth(); redesenhar();
+      if (typeof carregarRecados === 'function') carregarRecados(true);
       var u = PI2.usuario;
       if (silencioso) return;
       if (u.status === 'ativo') {
@@ -542,6 +557,11 @@ function linhasParaProjetos(linhas) {
   function sair(silencioso) {
     if (PI2._timerRenovacao) { clearTimeout(PI2._timerRenovacao); PI2._timerRenovacao = null; }
     PI2.token = null; PI2.perfil = null; PI2.usuario = null;
+    PI2._recadosAuthCarregados = false;
+    if (Array.isArray(PI2.recados)) {
+      PI2.recados = PI2.recados.filter(function (r) { return !r.tipoDestinatario || r.tipoDestinatario === 'geral'; })
+        .map(function (r) { return Object.assign({}, r, { podeExcluir: false }); });
+    }
     limparSessaoGuardada();
     if (window.google && google.accounts && google.accounts.id) google.accounts.id.disableAutoSelect();
     desenharAuth(); redesenhar();
@@ -619,6 +639,7 @@ function linhasParaProjetos(linhas) {
       '</div>' +
       (ehDocente() ? '<button class="btn btn-outline" type="button" id="pi2-btn-painel"><i class="fa-solid fa-user-shield"></i> Painel docente' + contadorPendencias() + '</button>' : '') +
       (ehDocente() ? ' <button class="btn btn-action" type="button" id="pi2-btn-demanda-top" style="background:var(--accent-blue);color:#fff;font-size:0.78rem;padding:0.35rem 0.65rem;" title="Criar nova demanda docente ou broadcast"><i class="fa-solid fa-bullhorn"></i> Nova Demanda</button>' : '') +
+      (!ehDocente() && u.status === 'ativo' ? ' <button class="btn btn-action pi2-btn-recado-top" type="button" id="pi2-btn-recado-top" title="Publicar recado, formulário ou dúvida no Mural da Turma"><i class="fa-solid fa-comment-medical"></i> Novo Recado</button>' : '') +
       (u.status !== 'ativo' ? '<button class="pi2-linkbtn" type="button" id="pi2-btn-solicitar">Solicitar acesso</button>' : '') +
       '<button class="pi2-linkbtn" type="button" id="pi2-btn-sair">Sair</button>';
     $('#pi2-btn-sair').onclick = PI2.sair;
@@ -631,6 +652,7 @@ function linhasParaProjetos(linhas) {
       }
     };
     if ($('#pi2-btn-demanda-top')) $('#pi2-btn-demanda-top').onclick = function () { PI2.abrirModalCriarDemanda('*'); };
+    if ($('#pi2-btn-recado-top')) $('#pi2-btn-recado-top').onclick = function () { PI2.abrirModalNovoRecado(); };
     if ($('#pi2-btn-solicitar')) $('#pi2-btn-solicitar').onclick = abrirSolicitacao;
     atualizarVisibilidadeDocente();
   }
@@ -1063,7 +1085,7 @@ function linhasParaProjetos(linhas) {
   }
 
   document.addEventListener('click', function (e) {
-    var alvo = e.target.closest ? e.target.closest('[data-pi2-dev],[data-pi2-ocultar],[data-pi2-todos],[data-pi2-registrar],[data-pi2-ficha],[data-pi2-cotb],[data-pi2-links],[data-pi2-notas],[data-pi2-demanda],[data-pi2-concluir-demanda],[data-pi2-remover-demanda]') : null;
+    var alvo = e.target.closest ? e.target.closest('[data-pi2-dev],[data-pi2-ocultar],[data-pi2-todos],[data-pi2-registrar],[data-pi2-ficha],[data-pi2-cotb],[data-pi2-links],[data-pi2-notas],[data-pi2-demanda],[data-pi2-recado],[data-pi2-concluir-demanda],[data-pi2-remover-demanda]') : null;
     if (!alvo) return;
     e.stopPropagation();
     if (alvo.dataset.pi2Dev) abrirDevolutiva(alvo.dataset.pi2Dev);
@@ -1075,6 +1097,7 @@ function linhasParaProjetos(linhas) {
     else if (alvo.dataset.pi2Links) PI2.abrirLinks(Number(alvo.dataset.pi2Links));
     else if (alvo.dataset.pi2Notas) PI2.abrirModalAvaliarObjetivos(Number(alvo.dataset.pi2Notas));
     else if (alvo.dataset.pi2Demanda) PI2.abrirModalCriarDemanda(alvo.dataset.pi2Demanda);
+    else if (alvo.dataset.pi2Recado) PI2.abrirModalNovoRecado(ehDocente() ? Number(alvo.dataset.pi2Recado) : null);
     else if (alvo.dataset.pi2ConcluirDemanda) PI2.concluirDemanda(alvo.dataset.pi2ConcluirDemanda);
     else if (alvo.dataset.pi2RemoverDemanda) PI2.removerDemanda(alvo.dataset.pi2RemoverDemanda);
   }, true);
@@ -1094,10 +1117,12 @@ function linhasParaProjetos(linhas) {
         (ehDocente() ? '<button type="button" class="link-btn" data-pi2-demanda="' + id + '" title="Criar demanda para esta equipe"><i class="fa-solid fa-bullhorn"></i> Demanda</button> ' : '') +
         '<button type="button" class="link-btn" data-pi2-cotb="' + id + '"' + cotbEstilo + ' title="Registrar ou consultar código JEMS e confirmação da submissão ao COTB"><i class="fa-solid fa-paper-plane"></i> ' + cotbLabel + '</button> ' +
         '<button type="button" class="link-btn pi2-editar-ficha" data-pi2-ficha="' + id + '" title="Editar objetivos (Geral e D1-D4), experimentos, trabalhos relacionados e ficha"><i class="fa-solid fa-sliders"></i> Editar ficha</button> ' +
-        '<button type="button" class="link-btn pi2-registrar" data-pi2-registrar="' + id + '" title="Registrar um avanço deste projeto"><i class="fa-solid fa-pen-to-square"></i> Registrar</button>';
+        '<button type="button" class="link-btn pi2-registrar" data-pi2-registrar="' + id + '" title="Registrar um avanço deste projeto"><i class="fa-solid fa-pen-to-square"></i> Registrar</button> ' +
+        '<button type="button" class="link-btn pi2-recado-btn" data-pi2-recado="' + id + '" title="' + (ehDocente() ? 'Enviar recado no mural para esta equipe' : 'Publicar um recado ou formulário no Mural da Turma') + '"><i class="fa-solid fa-comment-medical"></i> Recado</button>';
     }
     return '<button type="button" class="pi2-btn mini primario" data-pi2-registrar="' + id + '"><i class="fa-solid fa-pen-to-square"></i> Registrar avanço</button> ' +
       '<button type="button" class="pi2-btn mini" data-pi2-cotb="' + id + '"><i class="fa-solid fa-paper-plane"></i> Submissão COTB (JEMS)</button> ' +
+      '<button type="button" class="pi2-btn mini" data-pi2-recado="' + id + '"><i class="fa-solid fa-comment-medical"></i> Recado no Mural</button> ' +
       '<button type="button" class="pi2-btn mini" data-pi2-links="' + id + '"><i class="fa-solid fa-link"></i> Links</button> ' +
       '<button type="button" class="pi2-btn mini" data-pi2-ficha="' + id + '"><i class="fa-solid fa-sliders"></i> Atualizar ficha</button>' +
       (ehDocente() ? ' <button type="button" class="pi2-btn mini" data-pi2-demanda="' + id + '" title="Criar demanda para esta equipe"><i class="fa-solid fa-bullhorn"></i> Demanda</button>' : '') +
@@ -3751,55 +3776,156 @@ function linhasParaProjetos(linhas) {
     }
   ];
 
+  function timestampRecado(dataHora) {
+    var s = String(dataHora || '').trim();
+    if (!s) return 0;
+    var m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:[,\s]+(\d{1,2}):(\d{2})(?::(\d{2}))?)?/.exec(s);
+    if (m) {
+      return new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1]), Number(m[4] || 0), Number(m[5] || 0), Number(m[6] || 0)).getTime();
+    }
+    var d = new Date(s);
+    return isNaN(d.getTime()) ? 0 : d.getTime();
+  }
+
   function normalizarRecado(r) {
     if (!r) return null;
+    var papel = String(r.papel || 'estudante').trim() || 'estudante';
     return {
       id: r.id || ('REC-' + Math.random().toString(36).substring(2, 8)),
       dataHora: r.dataHora || r.data_hora || '',
       autorNome: r.autorNome || r.autor_nome || 'Autor',
       autorEmail: r.autorEmail || r.autor_email || '',
-      papel: r.papel || 'estudante',
+      papel: papel,
       tipoDestinatario: r.tipoDestinatario || r.tipo_destinatario || 'geral',
-      projetoIdAlvo: r.projetoIdAlvo != null ? r.projetoIdAlvo : (r.projeto_id_alvo != null ? r.projeto_id_alvo : null),
+      projetoIdAlvo: r.projetoIdAlvo != null && r.projetoIdAlvo !== '' ? Number(r.projetoIdAlvo) : (r.projeto_id_alvo != null && r.projeto_id_alvo !== '' ? Number(r.projeto_id_alvo) : null),
       equipeAlvo: r.equipeAlvo || r.equipe_alvo || '',
       titulo: r.titulo || 'Sem título',
       conteudo: r.conteudo || '',
-      categoria: r.categoria || 'aviso',
+      categoria: r.categoria || (papel === 'docente' ? 'aviso' : 'articulacao'),
       linkApoio: r.linkApoio || r.link_apoio || '',
       fixado: (r.fixado === true || String(r.fixado) === 'true'),
-      status: r.status || 'ativo'
+      status: r.status || 'ativo',
+      podeExcluir: r.podeExcluir === true
     };
   }
 
-  function carregarRecados() {
-    try {
-      var salvos = localStorage.getItem(STORAGE_KEY_RECADOS);
-      if (salvos) {
-        var parsed = JSON.parse(salvos);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          PI2.recados = parsed.map(normalizarRecado).filter(Boolean);
-          renderizarMural();
-        }
-      }
-    } catch (e) {}
+  function recadosVisiveisOrdenados() {
+    var user = PI2.usuario;
+    var todos = (PI2.recados || []).map(normalizarRecado).filter(Boolean);
+    var visiveis = todos.filter(function (r) { return podeVerRecado(r, user); });
+    visiveis.sort(function (a, b) {
+      if (a.fixado && !b.fixado) return -1;
+      if (!a.fixado && b.fixado) return 1;
+      return timestampRecado(b.dataHora) - timestampRecado(a.dataHora);
+    });
+    return visiveis;
+  }
 
-    if (!PI2.recados || PI2.recados.length === 0) {
-      PI2.recados = RECADOS_INICIAIS.map(normalizarRecado);
-      salvarRecadosLocal(PI2.recados);
-      renderizarMural();
+  function atualizarBadgeMural() {
+    var badge = $('#badge-mural-count');
+    if (!badge) return;
+    var n = recadosVisiveisOrdenados().length;
+    badge.textContent = String(n);
+    badge.style.display = n > 0 ? '' : 'none';
+  }
+
+  function renderizarAtalhoMuralInicio() {
+    var el = $('#pi2-mural-atalho');
+    if (!el) return;
+    var visiveis = recadosVisiveisOrdenados();
+    var total = visiveis.length;
+    var recentes = visiveis.slice().sort(function (a, b) {
+      return timestampRecado(b.dataHora) - timestampRecado(a.dataHora);
+    });
+    var ultimoEstudante = recentes.filter(function (r) { return r.papel !== 'docente'; })[0] || null;
+    var destaque = ultimoEstudante || recentes[0] || null;
+
+    var previewHtml = '';
+    if (destaque) {
+      var resumo = String(destaque.conteudo || '').replace(/\s+/g, ' ').trim();
+      if (resumo.length > 115) resumo = resumo.slice(0, 112) + '…';
+      var linkBtn = destaque.linkApoio ? formatarBotaoLinkMural(destaque.linkApoio) : '';
+      previewHtml = `
+        <div class="mural-home-preview">
+          <span class="mural-home-tag">${ultimoEstudante ? 'Último recado de estudante' : 'Último aviso no mural'}</span>
+          <strong>${esc(destaque.titulo)}</strong>
+          <span class="mural-home-meta">por ${esc(destaque.autorNome)}${destaque.dataHora ? ' • ' + esc(destaque.dataHora) : ''}</span>
+          ${resumo ? `<p class="mural-home-snippet">${esc(resumo)}</p>` : ''}
+          ${linkBtn ? `<div style="margin-top:0.35rem;">${linkBtn}</div>` : ''}
+        </div>
+      `;
+    } else {
+      previewHtml = `
+        <div class="mural-home-preview">
+          <strong>Nenhum recado publicado ainda — seja o primeiro!</strong>
+          <p class="mural-home-snippet">Compartilhe links do Google Forms para coletar respostas da turma, peça ajuda técnica ou combine testes com outros grupos.</p>
+        </div>
+      `;
     }
 
-    if (loginConfigurado()) {
-      api('listarRecados').then(function (res) {
-        if (res && res.recados && Array.isArray(res.recados) && res.recados.length > 0) {
+    el.innerHTML = `
+      <div class="mural-home-left">
+        <div class="mural-home-icon"><i class="fa-solid fa-comments"></i></div>
+        <div class="mural-home-body">
+          <div class="mural-home-head">
+            <span class="mural-home-pill"><i class="fa-solid fa-bullhorn"></i> Mural de Recados da Turma</span>
+            <span class="mural-home-sub">Divulgue seu Google Forms, tire dúvidas ou troque ideias com os grupos</span>
+          </div>
+          ${previewHtml}
+        </div>
+      </div>
+      <div class="mural-home-actions">
+        <button type="button" class="btn btn-outline" onclick="switchTab('mural')" title="Abrir a aba completa do Mural de Recados">
+          <i class="fa-solid fa-comments"></i> Ver mural${total > 0 ? ' (' + total + ')' : ''}
+        </button>
+        <button type="button" class="btn btn-primary" onclick="PI2.abrirModalNovoRecado()" title="Publicar um novo recado, formulário ou dúvida no mural">
+          <i class="fa-solid fa-circle-plus"></i> Deixar recado
+        </button>
+      </div>
+    `;
+  }
+
+  function carregarRecados(silencioso) {
+    if (!PI2._recadosServidor && (!PI2.recados || PI2.recados.length === 0)) {
+      try {
+        var salvos = localStorage.getItem(STORAGE_KEY_RECADOS);
+        if (salvos) {
+          var parsed = JSON.parse(salvos);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            PI2.recados = parsed.map(normalizarRecado).filter(Boolean);
+          }
+        }
+      } catch (e) {}
+      if (!PI2.recados || PI2.recados.length === 0) {
+        PI2.recados = RECADOS_INICIAIS.map(normalizarRecado);
+      }
+      renderizarMural();
+      renderizarAtalhoMuralInicio();
+      atualizarBadgeMural();
+    }
+
+    if (loginConfigurado() && tokenValido()) {
+      return api('listarRecados').then(function (res) {
+        if (res && Array.isArray(res.recados)) {
+          PI2._recadosServidor = true;
+          PI2._recadosAuthCarregados = true;
           PI2.recados = res.recados.map(normalizarRecado).filter(Boolean);
           salvarRecadosLocal(PI2.recados);
           renderizarMural();
+          renderizarAtalhoMuralInicio();
+          atualizarBadgeMural();
+          if (!silencioso) aviso('Mural atualizado (' + PI2.recados.length + ' recado' + (PI2.recados.length === 1 ? '' : 's') + ').');
         }
       }).catch(function (err) {
-        console.warn('Consulta de recados em nuvem ignorada:', err);
+        console.warn('[PI2] Não foi possível buscar recados autenticados:', err);
+        if (!silencioso) aviso('Não foi possível atualizar o mural: ' + (err && err.message ? err.message : 'erro de conexão.'), 'warning');
       });
     }
+
+    if (!silencioso && CFG.apiUrl) {
+      return carregar(false);
+    }
+    return Promise.resolve();
   }
 
   function salvarRecadosLocal(lista) {
@@ -3827,33 +3953,34 @@ function linhasParaProjetos(linhas) {
   }
 
   function formatarBotaoLinkMural(link) {
-    if (!link) return '';
+    var href = urlSegura(link);
+    if (!href) return '';
     var texto = 'Acessar Recurso';
-    var icone = 'fa-arrow-up-right-from-square';
+    var icone = 'fa-solid fa-arrow-up-right-from-square';
 
-    if (link.indexOf('forms.gle') !== -1 || link.indexOf('docs.google.com/forms') !== -1) {
+    if (href.indexOf('forms.gle') !== -1 || href.indexOf('docs.google.com/forms') !== -1) {
       texto = 'Preencher Google Forms';
-      icone = 'fa-square-poll-vertical';
-    } else if (link.indexOf('colab.research.google.com') !== -1) {
+      icone = 'fa-solid fa-square-poll-vertical';
+    } else if (href.indexOf('colab.research.google.com') !== -1) {
       texto = 'Abrir Google Colab';
-      icone = 'fa-code';
-    } else if (link.indexOf('overleaf.com') !== -1) {
+      icone = 'fa-solid fa-code';
+    } else if (href.indexOf('overleaf.com') !== -1) {
       texto = 'Abrir Artigo Overleaf';
-      icone = 'fa-file-code';
-    } else if (link.indexOf('github.com') !== -1) {
+      icone = 'fa-solid fa-file-code';
+    } else if (href.indexOf('github.com') !== -1) {
       texto = 'Repositório GitHub';
       icone = 'fa-brands fa-github';
-    } else if (link.indexOf('drive.google.com') !== -1) {
+    } else if (href.indexOf('drive.google.com') !== -1) {
       texto = 'Google Drive';
-      icone = 'fa-folder-open';
-    } else if (link.slice(-4).toLowerCase() === '.pdf') {
+      icone = 'fa-solid fa-folder-open';
+    } else if (href.slice(-4).toLowerCase() === '.pdf') {
       texto = 'Visualizar Guia PDF';
-      icone = 'fa-file-pdf';
+      icone = 'fa-solid fa-file-pdf';
     }
 
     return `
-      <a href="${esc(link)}" target="_blank" rel="noopener noreferrer" class="btn btn-outline" style="padding:0.25rem 0.65rem;font-size:0.75rem;font-weight:700;display:inline-flex;align-items:center;gap:0.35rem;text-decoration:none;border-color:var(--accent-cyan);color:var(--accent-cyan);">
-        <i class="fa-solid ${icone}"></i> <span>${texto}</span>
+      <a href="${esc(href)}" target="_blank" rel="noopener noreferrer" class="btn btn-outline" style="padding:0.25rem 0.65rem;font-size:0.75rem;font-weight:700;display:inline-flex;align-items:center;gap:0.35rem;text-decoration:none;border-color:var(--accent-cyan);color:var(--accent-cyan);">
+        <i class="${icone}"></i> <span>${texto}</span>
       </a>
     `;
   }
@@ -3861,29 +3988,29 @@ function linhasParaProjetos(linhas) {
   function podeVerRecado(r, user) {
     if (!r) return false;
     if (!r.tipoDestinatario || r.tipoDestinatario === 'geral') return true;
+    if (r.podeExcluir) return true;
     if (user && (user.papel === 'docente' || ehDocente())) return true;
     if (!user) return false;
 
     if (r.tipoDestinatario === 'equipe') {
       if (user.projetos && user.projetos.length > 0) {
         var pid = Number(r.projetoIdAlvo);
-        if (user.projetos.indexOf(pid) !== -1) return true;
+        if (user.projetos.map(Number).indexOf(pid) !== -1) return true;
       }
     }
     return false;
   }
 
   function renderizarMural() {
+    var user = PI2.usuario;
+    var visiveis = recadosVisiveisOrdenados();
+    atualizarBadgeMural();
+
     var container = $('#mural-recados-container');
     if (!container) return;
 
-    var user = PI2.usuario;
-    var todos = (PI2.recados || []).map(normalizarRecado).filter(Boolean);
-
-    var visiveis = todos.filter(function (r) { return podeVerRecado(r, user); });
-
     var countTodos = visiveis.length;
-    var countDoc = visiveis.filter(function (r) { return r.papel === 'docente' || r.categoria === 'aviso'; }).length;
+    var countDoc = visiveis.filter(function (r) { return r.papel === 'docente'; }).length;
     var countDir = visiveis.filter(function (r) { return r.tipoDestinatario === 'equipe'; }).length;
     var countGer = visiveis.filter(function (r) { return (!r.tipoDestinatario || r.tipoDestinatario === 'geral') && r.papel !== 'docente'; }).length;
 
@@ -3900,7 +4027,7 @@ function linhasParaProjetos(linhas) {
     var lista = visiveis.slice();
     var filtroAud = PI2.filtroAudienciaMural || 'todos';
     if (filtroAud === 'docente') {
-      lista = lista.filter(function (r) { return r.papel === 'docente' || r.categoria === 'aviso'; });
+      lista = lista.filter(function (r) { return r.papel === 'docente'; });
     } else if (filtroAud === 'minha_equipe') {
       lista = lista.filter(function (r) { return r.tipoDestinatario === 'equipe'; });
     } else if (filtroAud === 'geral') {
@@ -3912,36 +4039,30 @@ function linhasParaProjetos(linhas) {
       lista = lista.filter(function (r) { return r.categoria === filtroCat; });
     }
 
-    lista.sort(function (a, b) {
-      if (a.fixado && !b.fixado) return -1;
-      if (!a.fixado && b.fixado) return 1;
-      var tA = String(a.dataHora || '');
-      var tB = String(b.dataHora || '');
-      return tB.localeCompare(tA);
-    });
+    var vazioHtml = `
+      <div class="mural-bloco" style="text-align: center; padding: 3rem 1.5rem;">
+        <div style="font-size: 2.2rem; color: var(--text-muted); margin-bottom: 0.75rem;">
+          <i class="fa-solid fa-comments"></i>
+        </div>
+        <h4 style="font-family: 'Outfit', sans-serif; font-size: 1.15rem; font-weight: 700; color: var(--text-main); margin-bottom: 0.35rem;">
+          Nenhum recado ou demanda encontrado para este filtro
+        </h4>
+        <p style="color: var(--text-muted); font-size: 0.85rem; max-width: 500px; margin: 0 auto 1.25rem auto;">
+          Use os filtros acima ou clique abaixo para iniciar uma nova conversa, compartilhar links de formulários de pesquisa ou tirar dúvidas.
+        </p>
+        <button type="button" class="btn btn-primary" onclick="PI2.abrirModalNovoRecado()" style="font-weight: 700;">
+          <i class="fa-solid fa-circle-plus me-1"></i> Publicar Novo Recado
+        </button>
+      </div>
+    `;
 
     if (lista.length === 0) {
-      container.innerHTML = `
-        <div class="mural-bloco" style="text-align: center; padding: 3rem 1.5rem;">
-          <div style="font-size: 2.2rem; color: var(--text-muted); margin-bottom: 0.75rem;">
-            <i class="fa-solid fa-comments"></i>
-          </div>
-          <h4 style="font-family: 'Outfit', sans-serif; font-size: 1.15rem; font-weight: 700; color: var(--text-main); margin-bottom: 0.35rem;">
-            Nenhum recado ou demanda encontrada para este filtro
-          </h4>
-          <p style="color: var(--text-muted); font-size: 0.85rem; max-width: 500px; margin: 0 auto 1.25rem auto;">
-            Use os filtros acima ou clique abaixo para iniciar uma nova conversa, compartilhar links de formulários de pesquisa ou tirar dúvidas.
-          </p>
-          <button type="button" class="btn btn-primary" onclick="PI2.abrirModalNovoRecado()" style="font-weight: 700;">
-            <i class="fa-solid fa-circle-plus me-1"></i> Publicar Primeiro Recado
-          </button>
-        </div>
-      `;
+      container.innerHTML = vazioHtml;
       return;
     }
 
-    var recadosDocente = lista.filter(function (r) { return r.papel === 'docente' || r.categoria === 'aviso'; });
-    var recadosEquipes = lista.filter(function (r) { return r.papel !== 'docente' && r.categoria !== 'aviso'; });
+    var recadosDocente = lista.filter(function (r) { return r.papel === 'docente'; });
+    var recadosEquipes = lista.filter(function (r) { return r.papel !== 'docente'; });
 
     var html = '';
 
@@ -3949,7 +4070,7 @@ function linhasParaProjetos(linhas) {
       html += `
         <div class="mural-bloco mural-bloco-docente">
           <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem; margin-bottom: 1rem; padding-bottom: 0.65rem; border-bottom: 1px solid rgba(245, 158, 11, 0.25);">
-            <div style="display: flex; align-items: center; gap: 0.5rem;">
+            <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
               <span class="badge" style="background: var(--accent-amber); color: #000; font-weight: 700; font-size: 0.74rem; padding: 0.25rem 0.6rem;">
                 <i class="fa-solid fa-bullhorn me-1"></i> MURAL DO PROFESSOR — DEMANDAS &amp; ORIENTAÇÕES DO PI II
               </span>
@@ -3970,14 +4091,14 @@ function linhasParaProjetos(linhas) {
       html += `
         <div class="mural-bloco mural-bloco-equipes">
           <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem; margin-bottom: 1rem; padding-bottom: 0.65rem; border-bottom: 1px solid rgba(22, 163, 74, 0.25);">
-            <div style="display: flex; align-items: center; gap: 0.5rem;">
+            <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
               <span class="badge" style="background: var(--ifsc-green); color: #fff; font-weight: 700; font-size: 0.74rem; padding: 0.25rem 0.6rem;">
                 <i class="fa-solid fa-users me-1"></i> MURAL DE ARTICULAÇÃO &amp; DEMANDAS DOS GRUPOS
               </span>
               <span style="color: var(--text-muted); font-size: 0.82rem;">Formulários de pesquisa, trocas de dados e comunicação assíncrona</span>
             </div>
             <button type="button" onclick="PI2.abrirModalNovoRecado()" class="btn btn-primary" style="padding: 0.25rem 0.75rem; font-size: 0.78rem; font-weight: 700;">
-              <i class="fa-solid fa-circle-plus me-1"></i> + Postar Demanda
+              <i class="fa-solid fa-circle-plus me-1"></i> + Postar Recado
             </button>
           </div>
           <div class="mural-grid">
@@ -3987,7 +4108,7 @@ function linhasParaProjetos(linhas) {
       `;
     }
 
-    container.innerHTML = html;
+    container.innerHTML = html || vazioHtml;
   }
 
   function renderizarCardRecadoIndividual(r, user) {
@@ -3998,7 +4119,8 @@ function linhasParaProjetos(linhas) {
     if (isDoc) borda = 'border-docente';
     else if (isDir) borda = 'border-direcionado';
 
-    var podeExcluir = (user && (user.papel === 'docente' || ehDocente())) ||
+    var podeExcluir = r.podeExcluir === true ||
+      (user && (user.papel === 'docente' || ehDocente())) ||
       (user && user.email && r.autorEmail && String(user.email).trim().toLowerCase() === String(r.autorEmail).trim().toLowerCase());
 
     return `
@@ -4086,6 +4208,9 @@ function linhasParaProjetos(linhas) {
     if (!PI2.usuario) {
       return abrirLogin(function () { abrirModalNovoRecado(prefillProjId); });
     }
+    if (PI2.usuario.status !== 'ativo' && !ehDocente()) {
+      return abrirSolicitacao();
+    }
 
     var isDoc = ehDocente();
 
@@ -4093,21 +4218,36 @@ function linhasParaProjetos(linhas) {
       return '<option value="' + p.id + '">#' + p.id + ' • ' + esc(p.team || '') + ' — ' + esc(p.title || 'Sem título') + '</option>';
     }).join('');
 
+    var opcoesCategoria = isDoc
+      ? `
+        <option value="aviso">📢 Aviso Oficial</option>
+        <option value="pesquisa_dados">📊 Coleta de Dados / Google Forms</option>
+        <option value="articulacao">🤝 Articulação entre Grupos</option>
+        <option value="duvida">❓ Dúvidas &amp; Mentoria</option>
+        <option value="material">📚 Materiais &amp; Referências</option>
+      `
+      : `
+        <option value="pesquisa_dados">📊 Coleta de Dados / Google Forms</option>
+        <option value="articulacao">🤝 Articulação entre Grupos</option>
+        <option value="duvida">❓ Dúvidas &amp; Mentoria</option>
+        <option value="material">📚 Materiais &amp; Referências</option>
+      `;
+
     var html = `
       <div style="margin-bottom:1.25rem;">
         <span class="proj-id-badge" style="background:rgba(22,163,74,0.15);color:var(--ifsc-green-light);font-weight:700;">
           <i class="fa-solid fa-comments"></i> MURAL DE RECADOS &amp; ARTICULAÇÃO
         </span>
-        <h2 style="font-size:1.35rem;font-weight:700;margin-top:0.4rem;color:var(--text-main);">Publicar Recado / Demanda no Mural</h2>
-        <p style="color:var(--text-muted);font-size:0.85rem;">Comunicação oficial e articulação técnica entre os grupos de Projeto Integrador II.</p>
+        <h2 style="font-size:1.35rem;font-weight:700;margin-top:0.4rem;color:var(--text-main);">Publicar Recado no Mural da Turma</h2>
+        <p style="color:var(--text-muted);font-size:0.85rem;">Compartilhe formulários de coleta de dados, dúvidas ou avisos com a turma e os professores.</p>
       </div>
       <form id="form-pi2-recado" class="pi2-modal-form">
         <div class="pi2-form-group" style="margin-bottom: 0.85rem;">
-          <label style="display:block;font-size:0.82rem;font-weight:700;color:var(--text-muted);margin-bottom:0.35rem;">Título do Recado / Demanda *</label>
-          <input type="text" id="recado-titulo" required placeholder="Ex: Formulário de Pesquisa sobre Acessibilidade / Lembrete COTB..." style="width:100%;padding:0.55rem;border-radius:8px;border:1px solid var(--border-color);background:var(--input-bg);color:var(--text-main);">
+          <label style="display:block;font-size:0.82rem;font-weight:700;color:var(--text-muted);margin-bottom:0.35rem;">Título do Recado *</label>
+          <input type="text" id="recado-titulo" maxlength="140" required placeholder="Ex: Formulário de testes do nosso protótipo / Dúvida sobre LaTeX..." style="width:100%;padding:0.55rem;border-radius:8px;border:1px solid var(--border-color);background:var(--input-bg);color:var(--text-main);">
         </div>
         
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.75rem;margin-bottom:0.85rem;">
+        <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(210px, 1fr));gap:0.75rem;margin-bottom:0.85rem;">
           <div>
             <label style="display:block;font-size:0.82rem;font-weight:700;color:var(--text-muted);margin-bottom:0.35rem;">Audiência / Destinatário *</label>
             <select id="recado-audiencia-tipo" onchange="PI2.alternarAudienciaRecado(this.value)" style="width:100%;padding:0.55rem;border-radius:8px;border:1px solid var(--border-color);background:var(--input-bg);color:var(--text-main);">
@@ -4118,11 +4258,7 @@ function linhasParaProjetos(linhas) {
           <div>
             <label style="display:block;font-size:0.82rem;font-weight:700;color:var(--text-muted);margin-bottom:0.35rem;">Categoria *</label>
             <select id="recado-categoria" required style="width:100%;padding:0.55rem;border-radius:8px;border:1px solid var(--border-color);background:var(--input-bg);color:var(--text-main);">
-              <option value="aviso">📢 Aviso Oficial</option>
-              <option value="pesquisa_dados">📊 Coleta de Dados / Google Forms</option>
-              <option value="articulacao">🤝 Articulação entre Grupos</option>
-              <option value="duvida">❓ Dúvidas &amp; Mentoria</option>
-              <option value="material">📚 Materiais &amp; Referências</option>
+              ${opcoesCategoria}
             </select>
           </div>
         </div>
@@ -4136,13 +4272,13 @@ function linhasParaProjetos(linhas) {
         </div>
 
         <div class="pi2-form-group" style="margin-bottom: 0.85rem;">
-          <label style="display:block;font-size:0.82rem;font-weight:700;color:var(--text-muted);margin-bottom:0.35rem;">Link de Apoio (Google Forms, Overleaf, Colab, GitHub, Drive...)</label>
-          <input type="url" id="recado-link" placeholder="https://forms.gle/... ou https://overleaf.com/..." style="width:100%;padding:0.55rem;border-radius:8px;border:1px solid var(--border-color);background:var(--input-bg);color:var(--text-main);">
+          <label style="display:block;font-size:0.82rem;font-weight:700;color:var(--text-muted);margin-bottom:0.35rem;">Link de Apoio (opcional — Google Forms, GitHub, Drive, Overleaf `/read/`…)</label>
+          <input type="url" id="recado-link" placeholder="https://forms.gle/..." style="width:100%;padding:0.55rem;border-radius:8px;border:1px solid var(--border-color);background:var(--input-bg);color:var(--text-main);">
         </div>
 
         <div class="pi2-form-group" style="margin-bottom: 0.85rem;">
           <label style="display:block;font-size:0.82rem;font-weight:700;color:var(--text-muted);margin-bottom:0.35rem;">Mensagem / Descrição Detalhada *</label>
-          <textarea id="recado-conteudo" required rows="4" placeholder="Descreva o aviso, pedido de preenchimento de formulário ou demanda..." style="width:100%;padding:0.55rem;border-radius:8px;border:1px solid var(--border-color);background:var(--input-bg);color:var(--text-main);"></textarea>
+          <textarea id="recado-conteudo" required rows="4" maxlength="3000" placeholder="Descreva o recado, pedido de preenchimento de formulário ou dúvida..." style="width:100%;padding:0.55rem;border-radius:8px;border:1px solid var(--border-color);background:var(--input-bg);color:var(--text-main);"></textarea>
         </div>
 
         ${isDoc ? `
@@ -4154,9 +4290,11 @@ function linhasParaProjetos(linhas) {
           </div>
         ` : ''}
 
+        <div class="pi2-erro" id="recado-erro" role="alert" style="margin-bottom:0.75rem;"></div>
+
         <div style="display:flex;justify-content:flex-end;gap:0.5rem;border-top:1px solid var(--border-color);padding-top:0.85rem;">
           <button type="button" class="btn btn-outline" onclick="PI2.fecharModal()">Cancelar</button>
-          <button type="submit" class="btn btn-primary" style="font-weight:700;">
+          <button type="submit" id="btn-submit-recado" class="btn btn-primary" style="font-weight:700;">
             <i class="fa-solid fa-paper-plane"></i> Publicar no Mural
           </button>
         </div>
@@ -4185,21 +4323,28 @@ function linhasParaProjetos(linhas) {
   }
 
   function salvarRecadoModal() {
+    var erroEl = $('#recado-erro');
+    if (erroEl) erroEl.textContent = '';
+
     var titulo = ($('#recado-titulo').value || '').trim();
     var audTipo = $('#recado-audiencia-tipo').value || 'geral';
     var projAlvo = audTipo === 'equipe' ? $('#recado-projeto-alvo').value : null;
-    var categoria = $('#recado-categoria').value || 'aviso';
+    var categoria = $('#recado-categoria').value || (ehDocente() ? 'aviso' : 'articulacao');
     var link = ($('#recado-link').value || '').trim();
     var conteudo = ($('#recado-conteudo').value || '').trim();
     var fixadoEl = $('#recado-fixado');
     var fixado = fixadoEl ? fixadoEl.checked : false;
 
     if (!titulo || !conteudo) {
-      aviso('Título e mensagem são obrigatórios.', 'warning');
+      if (erroEl) erroEl.textContent = 'Título e mensagem são obrigatórios.';
       return;
     }
     if (audTipo === 'equipe' && !projAlvo) {
-      aviso('Por favor selecione o grupo de destino.', 'warning');
+      if (erroEl) erroEl.textContent = 'Por favor, selecione o grupo destinatário.';
+      return;
+    }
+    if (link && !/^https:\/\//i.test(link)) {
+      if (erroEl) erroEl.textContent = 'O link de apoio precisa começar com https://';
       return;
     }
 
@@ -4209,16 +4354,7 @@ function linhasParaProjetos(linhas) {
       equipeAlvo = proj ? ('Projeto #' + proj.id + ' (' + (proj.team || '') + ')') : ('Projeto #' + projAlvo);
     }
 
-    var agora = new Date();
-    var dataHora = doisDigitos(agora.getDate()) + '/' + doisDigitos(agora.getMonth() + 1) + '/' + agora.getFullYear() + ' ' + doisDigitos(agora.getHours()) + ':' + doisDigitos(agora.getMinutes());
-    var user = PI2.usuario || {};
-
-    var novo = {
-      id: 'REC-' + Date.now().toString(36).toUpperCase(),
-      dataHora: dataHora,
-      autorNome: user.nome || 'Participante',
-      autorEmail: user.email || '',
-      papel: ehDocente() ? 'docente' : 'estudante',
+    var payload = {
       tipoDestinatario: audTipo,
       projetoIdAlvo: projAlvo ? Number(projAlvo) : null,
       equipeAlvo: equipeAlvo,
@@ -4226,41 +4362,71 @@ function linhasParaProjetos(linhas) {
       conteudo: conteudo,
       categoria: categoria,
       linkApoio: link,
-      fixado: fixado,
-      status: 'ativo'
+      fixado: fixado
     };
 
-    var lista = (PI2.recados || []).slice();
-    lista.unshift(novo);
-    salvarRecadosLocal(lista);
-    renderizarMural();
-    fecharModal();
-    aviso('Recado publicado com sucesso no mural!');
-
-    if (tokenValido()) {
-      api('salvarRecado', { recado: novo }).then(function (res) {
-        if (res && res.mensagem) aviso(res.mensagem);
-      }).catch(function (err) {
-        console.warn('Aviso: salvo localmente, sincronização em nuvem pendente:', err);
-      });
+    var btn = $('#btn-submit-recado');
+    var rotuloOriginal = btn ? btn.innerHTML : '';
+    if (btn) {
+      btn.disabled = true;
+      btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Publicando…';
     }
+
+    api('salvarRecado', { recado: payload }).then(function (res) {
+      PI2._recadosServidor = true;
+      PI2._recadosAuthCarregados = true;
+      if (res && Array.isArray(res.recados)) {
+        PI2.recados = res.recados.map(normalizarRecado).filter(Boolean);
+      } else if (res && res.recado) {
+        var lista = (PI2.recados || []).slice();
+        lista.unshift(normalizarRecado(res.recado));
+        PI2.recados = lista;
+      }
+      salvarRecadosLocal(PI2.recados);
+      renderizarMural();
+      renderizarAtalhoMuralInicio();
+      atualizarBadgeMural();
+      fecharModal();
+      aviso((res && res.mensagem) || 'Recado publicado com sucesso no mural!');
+    }).catch(function (err) {
+      if (btn) {
+        btn.disabled = false;
+        btn.innerHTML = rotuloOriginal;
+      }
+      var msg = (err && err.message) ? err.message : 'Não foi possível publicar o recado.';
+      if (msg.indexOf('desconhecida') >= 0) {
+        msg = 'O backend do Mural ainda precisa ser republicado no Apps Script para gravar recados.';
+      }
+      if (erroEl) erroEl.textContent = msg;
+      else aviso(msg, 'warning');
+    });
   }
 
   function excluirRecado(id) {
+    if (!tokenValido()) {
+      aviso('Faça login novamente para excluir recados.', 'warning');
+      return;
+    }
     if (!confirm('Deseja realmente remover este recado do Mural?')) {
       return;
     }
 
-    var lista = (PI2.recados || []).filter(function (r) { return r.id !== id; });
-    salvarRecadosLocal(lista);
-    renderizarMural();
-    aviso('Recado excluído do mural.');
-
-    if (tokenValido()) {
-      api('excluirRecado', { id: id }).catch(function (err) {
-        console.warn('Exclusão em nuvem pendente:', err);
-      });
-    }
+    api('excluirRecado', { id: id }).then(function (res) {
+      if (res && Array.isArray(res.recados)) {
+        PI2.recados = res.recados.map(normalizarRecado).filter(Boolean);
+      } else {
+        PI2.recados = (PI2.recados || []).filter(function (r) { return r.id !== id; });
+      }
+      PI2._recadosServidor = true;
+      PI2._recadosAuthCarregados = true;
+      salvarRecadosLocal(PI2.recados);
+      renderizarMural();
+      renderizarAtalhoMuralInicio();
+      atualizarBadgeMural();
+      aviso((res && res.mensagem) || 'Recado excluído do mural.');
+    }).catch(function (err) {
+      aviso('Não foi possível excluir o recado: ' + (err && err.message ? err.message : 'erro inesperado.'), 'warning');
+    });
   }
 
   // ------------------------------------------------------------------
@@ -4320,6 +4486,8 @@ function linhasParaProjetos(linhas) {
   PI2.carregarRecados = carregarRecados;
   PI2.salvarRecadosLocal = salvarRecadosLocal;
   PI2.renderizarMural = renderizarMural;
+  PI2.renderizarAtalhoMuralInicio = renderizarAtalhoMuralInicio;
+  PI2.atualizarBadgeMural = atualizarBadgeMural;
   PI2.rotuloCategoriaMural = rotuloCategoriaMural;
   PI2.formatarBotaoLinkMural = formatarBotaoLinkMural;
   PI2.filtrarMural = filtrarMural;
@@ -4355,10 +4523,12 @@ function linhasParaProjetos(linhas) {
   window.addEventListener('load', function () {
     obterDocentesCadastrados();
     atualizarVisibilidadeDocente();
-    carregarRecados();
+    carregarRecados(true);
     desenharAuth();
     desenharRaioX();
     atualizarContadores();
+    renderizarAtalhoMuralInicio();
+    atualizarBadgeMural();
     carregarGoogle();
     if ($('#tab-notas') && $('#tab-notas').classList.contains('active')) {
       if (typeof PI2.renderNotasTab === 'function') PI2.renderNotasTab();
@@ -4380,7 +4550,7 @@ function linhasParaProjetos(linhas) {
           guardarSessao(PI2.token, d.usuario);
           desenharAuth();
           redesenhar();
-          renderizarMural();
+          carregarRecados(true);
           renderizarTabelaDocentes();
           if (ehDocente()) carregarPainelDocenteTab();
         }

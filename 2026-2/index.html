@@ -13,7 +13,7 @@
   <!-- FontAwesome Icons -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 
-  <link rel="stylesheet" href="pi2-live.css?v=4.0">
+  <link rel="stylesheet" href="pi2-live.css?v=4.1">
 
   <style>
     /* ==========================================================================
@@ -2911,7 +2911,7 @@
         <i class="fa-solid fa-clipboard-check" style="color: var(--accent-cyan);"></i> 2. Raio-X
       </button>
       <button class="tab-btn" onclick="switchTab('mural')" title="3. Mural Geral de Recados &amp; Demandas">
-        <i class="fa-solid fa-comments" style="color: var(--ifsc-green-light);"></i> 3. Mural
+        <i class="fa-solid fa-comments" style="color: var(--ifsc-green-light);"></i> 3. Mural <span class="badge-count" id="badge-mural-count" style="display:none;">0</span>
       </button>
       <button class="tab-btn" onclick="switchTab('notas')" title="4. Notas &amp; Avaliações da Turma">
         <i class="fa-solid fa-clipboard-list" style="color: var(--accent-amber);"></i> 4. Notas
@@ -3466,6 +3466,9 @@
           <div class="kpi-sub">Projetos 1 e 2 pendentes</div>
         </div>
       </div>
+
+      <!-- Faixa de Atalho Rápido: Mural de Recados da Turma (preenchida por pi2-live.js) -->
+      <div id="pi2-mural-atalho" class="mural-home-strip"></div>
 
       <!-- Search & Filters -->
       <div class="filter-bar">
@@ -8672,8 +8675,9 @@ window.PI2_BAKED_AT = "03/12/2026 às 07:57";
       if (tabId === 'demandas' && window.PI2 && typeof window.PI2.renderDemandasTab === 'function') {
         window.PI2.renderDemandasTab();
       }
-      if (tabId === 'mural' && window.PI2 && typeof window.PI2.renderizarMural === 'function') {
-        window.PI2.renderizarMural();
+      if (tabId === 'mural' && window.PI2) {
+        if (typeof window.PI2.renderizarMural === 'function') window.PI2.renderizarMural();
+        if (typeof window.PI2.carregarRecados === 'function') window.PI2.carregarRecados(true);
       }
       if (tabId === 'docente' && window.PI2) {
         if (typeof window.PI2.renderizarTabelaDocentes === 'function') window.PI2.renderizarTabelaDocentes();
@@ -8943,7 +8947,7 @@ window.PI2_BAKED_AT = "03/12/2026 às 07:57";
 
   </script>
   <script src="pi2-config.js?v=3.4"></script>
-  <script src="pi2-live.js?v=4.2"></script>
+  <script src="pi2-live.js?v=4.3"></script>
   <script src="pi2-notas.js?v=3.4"></script>
   <script src="pi2-grade.js?v=1.4"></script>
   <script src="pi2-apresentacoes.js?v=1.2"></script>

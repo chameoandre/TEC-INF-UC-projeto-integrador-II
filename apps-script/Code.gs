@@ -96,6 +96,7 @@ function instalar() {
   garantirAba_(ss, 'alteracoes', CAB_ALTERACOES);
   garantirAba_(ss, 'avaliacoes', CAB_AVALIACOES);
   garantirAba_(ss, 'demandas', CAB_DEMANDAS);
+  garantirAba_(ss, 'recados', CAB_RECADOS);
   var padrao = ss.getSheetByName('Sheet1') || ss.getSheetByName('Página1') || ss.getSheetByName('Planilha1');
   if (padrao && ss.getSheets().length > 1) ss.deleteSheet(padrao);
 
@@ -188,7 +189,7 @@ function doPost(e) {
         exigirDocente_(usuario);
         return removerDocente_(req.email, usuario);
       },
-      listarRecados: function(usuario, req) { return { recados: lerRecados_() }; },
+      listarRecados: function(usuario, req) { return { recados: lerRecados_(usuario) }; },
       salvarRecado: function(usuario, req) { return salvarRecado_(req.recado || req, usuario); },
       excluirRecado: function(usuario, req) { return excluirRecado_(req.id, usuario); },
       inscreverApresentacao: inscreverApresentacao_,
@@ -469,6 +470,7 @@ function dadosPublicos_() {
     links: controleId_() ? linksPublicos_() : [],
     avaliacoes: lerAvaliacoesPublicas_(),
     demandas: controleId_() ? lerDemandasPublicas_() : [],
+    recados: controleId_() ? recadosPublicos_() : [],
     apresentacoes: controleId_() ? quadroApresentacoes_() : null,
     pesosGrade: lerPesosGrade_(),
     paresSemestre: controleId_() ? resumoParesSemestre_() : { aberto: true, porProjeto: {} }
@@ -2539,14 +2541,14 @@ function removerDocente_(emailDocente, usuario) {
 // =============================================================================
 
 /**
- * Lê todos os recados da aba recados.
+ * Lê recados brutos da aba recados (usando getDisplayValues para preservar datas formatadas).
  */
-function lerRecados_() {
+function lerRecadosBrutos_() {
   var ss = controle_();
   var aba = ss.getSheetByName('recados');
   if (!aba) {
     aba = garantirAba_(ss, 'recados', CAB_RECADOS);
-    var agora = new Date().toLocaleString('pt-BR');
+    var agora = Utilities.formatDate(new Date(), 'America/Sao_Paulo', 'dd/MM/yyyy HH:mm');
     aba.appendRow([
       'REC-001', agora, 'Prof. André Moraes', 'andre.moraes@ifsc.edu.br', 'docente',
       'geral', '', 'Toda a Turma',
@@ -2556,120 +2558,212 @@ function lerRecados_() {
     ]);
   }
 
-  var valores = aba.getDataRange().getValues();
-  if (valores.length < 2) return [];
-
+  if (aba.getLastRow() < 2) return [];
+  var valores = aba.getDataRange().getDisplayValues();
   var resultado = [];
   for (var i = 1; i < valores.length; i++) {
     var l = valores[i];
-    if (!l[0]) continue;
+    if (!String(l[0] || '').trim()) continue;
+    var status = String(l[13] || 'ativo').trim() || 'ativo';
+    if (status === 'removido') continue;
+    var projNum = parseInt(String(l[6] || '').trim(), 10);
     resultado.push({
-      id: String(l[0]),
-      dataHora: String(l[1]),
-      autorNome: String(l[2]),
-      autorEmail: String(l[3]),
-      papel: String(l[4]),
-      tipoDestinatario: String(l[5]),
-      projetoIdAlvo: l[6] ? parseInt(l[6], 10) : null,
-      equipeAlvo: String(l[7]),
-      titulo: String(l[8]),
-      conteudo: String(l[9]),
-      categoria: String(l[10]),
-      linkApoio: String(l[11]),
-      fixado: String(l[12]).toLowerCase() === 'true' || l[12] === true,
-      status: String(l[13] || 'ativo')
+      id: String(l[0]).trim(),
+      dataHora: String(l[1] || '').trim(),
+      autorNome: String(l[2] || '').trim(),
+      autorEmail: String(l[3] || '').toLowerCase().trim(),
+      papel: String(l[4] || 'estudante').trim() || 'estudante',
+      tipoDestinatario: String(l[5] || 'geral').trim() || 'geral',
+      projetoIdAlvo: !isNaN(projNum) ? projNum : null,
+      equipeAlvo: String(l[7] || '').trim(),
+      titulo: String(l[8] || '').trim(),
+      conteudo: String(l[9] || '').trim(),
+      categoria: String(l[10] || 'articulacao').trim() || 'articulacao',
+      linkApoio: String(l[11] || '').trim(),
+      fixado: String(l[12] || '').toLowerCase() === 'true',
+      status: status
     });
   }
   return resultado;
 }
 
 /**
- * Salva ou atualiza um recado no mural.
+ * Recados públicos (somente gerais da turma, sem expor e-mails) para o GET inicial.
+ */
+function recadosPublicos_() {
+  return lerRecadosBrutos_().filter(function (r) {
+    return !r.tipoDestinatario || r.tipoDestinatario === 'geral';
+  }).map(function (r) {
+    return {
+      id: r.id,
+      dataHora: r.dataHora,
+      autorNome: r.papel === 'docente' ? r.autorNome : nomeCurto_(r.autorNome),
+      papel: r.papel,
+      tipoDestinatario: 'geral',
+      projetoIdAlvo: null,
+      equipeAlvo: r.equipeAlvo || 'Toda a Turma',
+      titulo: r.titulo,
+      conteudo: r.conteudo,
+      categoria: r.categoria,
+      linkApoio: r.linkApoio,
+      fixado: r.fixado,
+      status: r.status,
+      podeExcluir: false
+    };
+  });
+}
+
+/**
+ * Lê recados visíveis para o usuário autenticado (sem expor e-mails de terceiros).
+ */
+function lerRecados_(usuario) {
+  var isDocente = usuario && usuario.papel === 'docente';
+  var emailUser = usuario && usuario.email ? String(usuario.email).toLowerCase().trim() : '';
+  var projetosUser = (usuario && Array.isArray(usuario.projetos)) ? usuario.projetos.map(Number) : [];
+
+  return lerRecadosBrutos_().filter(function (r) {
+    if (!r.tipoDestinatario || r.tipoDestinatario === 'geral') return true;
+    if (isDocente) return true;
+    if (emailUser && r.autorEmail === emailUser) return true;
+    if (r.tipoDestinatario === 'equipe' && r.projetoIdAlvo && projetosUser.indexOf(Number(r.projetoIdAlvo)) >= 0) return true;
+    return false;
+  }).map(function (r) {
+    var isAutor = !!(emailUser && r.autorEmail === emailUser);
+    return {
+      id: r.id,
+      dataHora: r.dataHora,
+      autorNome: r.papel === 'docente' ? r.autorNome : nomeCurto_(r.autorNome),
+      papel: r.papel,
+      tipoDestinatario: r.tipoDestinatario,
+      projetoIdAlvo: r.projetoIdAlvo,
+      equipeAlvo: r.equipeAlvo,
+      titulo: r.titulo,
+      conteudo: r.conteudo,
+      categoria: r.categoria,
+      linkApoio: r.linkApoio,
+      fixado: r.fixado,
+      status: r.status,
+      podeExcluir: !!(isDocente || isAutor)
+    };
+  });
+}
+
+/**
+ * Salva um recado no mural (exige usuário ativo, trava de concorrência e sanitização).
  */
 function salvarRecado_(dados, usuario) {
-  var titulo = String(dados.titulo || '').trim();
-  var conteudo = String(dados.conteudo || '').trim();
+  if (!usuario || usuario.status !== 'ativo') {
+    throw new Error('Seu acesso precisa estar aprovado para publicar no mural.');
+  }
+  var isDocente = usuario.papel === 'docente';
+  if (!isDocente) limitar_(usuario);
+
+  var titulo = texto_(dados.titulo, 140);
+  var conteudo = texto_(dados.conteudo, CONFIG.MAX_TEXTO);
   if (!titulo || !conteudo) {
     throw new Error('Título e conteúdo da mensagem são obrigatórios.');
   }
 
-  var ss = controle_();
-  var aba = garantirAba_(ss, 'recados', CAB_RECADOS);
+  var tipoDest = dados.tipoDestinatario === 'equipe' ? 'equipe' : 'geral';
+  var projAlvo = '';
+  if (tipoDest === 'equipe') {
+    var num = Number(dados.projetoIdAlvo);
+    if (!num || isNaN(num) || num < 1 || num > 99) {
+      throw new Error('Selecione o grupo destinatário do recado.');
+    }
+    projAlvo = num;
+  }
 
-  var id = dados.id || ('REC-' + Utilities.formatDate(new Date(), 'GMT-3', 'yyyyMMdd-HHmmss'));
-  var dataHora = Utilities.formatDate(new Date(), 'GMT-3', 'dd/MM/yyyy HH:mm');
-  var autorNome = usuario ? usuario.nome : (dados.autorNome || 'Anônimo');
-  var autorEmail = usuario ? usuario.email : (dados.autorEmail || '');
-  var papel = (usuario && usuario.papel === 'docente') ? 'docente' : 'estudante';
-  var tipoDest = dados.tipoDestinatario || 'geral';
-  var projAlvo = dados.projetoIdAlvo || '';
-  var equipeAlvo = dados.equipeAlvo || (tipoDest === 'geral' ? 'Toda a Turma' : ('Projeto #' + projAlvo));
-  var categoria = dados.categoria || 'aviso';
-  var linkApoio = dados.linkApoio || '';
-  var fixado = (papel === 'docente' && (dados.fixado === true || String(dados.fixado) === 'true')) ? true : false;
+  var categoriasValidas = isDocente
+    ? ['aviso', 'pesquisa_dados', 'articulacao', 'duvida', 'material']
+    : ['pesquisa_dados', 'articulacao', 'duvida', 'material'];
+  var categoria = categoriasValidas.indexOf(dados.categoria) >= 0
+    ? dados.categoria
+    : (isDocente ? 'aviso' : 'articulacao');
+
+  var linkApoio = url_(dados.linkApoio, 'Link de apoio');
+  var equipeAlvo = tipoDest === 'geral'
+    ? 'Toda a Turma'
+    : (texto_(dados.equipeAlvo, 120) || ('Projeto #' + projAlvo));
+
+  var id = 'REC-' + Utilities.formatDate(new Date(), 'America/Sao_Paulo', 'yyyyMMdd-HHmmss') + '-' + novoId_().slice(0, 4).toUpperCase();
+  var dataHora = Utilities.formatDate(new Date(), 'America/Sao_Paulo', 'dd/MM/yyyy HH:mm');
+  var autorNome = texto_(usuario.nome || usuario.email, 120);
+  var autorEmail = String(usuario.email || '').toLowerCase().trim();
+  var papel = isDocente ? 'docente' : 'estudante';
+  var fixado = isDocente && (dados.fixado === true || String(dados.fixado) === 'true');
   var status = 'ativo';
 
-  aba.appendRow([
-    id, dataHora, autorNome, autorEmail, papel, tipoDest, projAlvo, equipeAlvo,
-    titulo, conteudo, categoria, linkApoio, fixado, status
-  ]);
-
-  return {
-    ok: true,
-    mensagem: 'Recado publicado com sucesso no mural!',
-    recado: {
-      id: id,
-      dataHora: dataHora,
-      autorNome: autorNome,
-      autorEmail: autorEmail,
-      papel: papel,
-      tipoDestinatario: tipoDest,
-      projetoIdAlvo: projAlvo,
-      equipeAlvo: equipeAlvo,
-      titulo: titulo,
-      conteudo: conteudo,
-      categoria: categoria,
-      linkApoio: linkApoio,
-      fixado: fixado,
-      status: status
-    }
-  };
+  return comTrava_(function () {
+    var ss = controle_();
+    var aba = garantirAba_(ss, 'recados', CAB_RECADOS);
+    aba.appendRow([
+      id, dataHora, seguro_(autorNome), autorEmail, papel, tipoDest, projAlvo, seguro_(equipeAlvo),
+      seguro_(titulo), seguro_(conteudo), categoria, linkApoio, fixado, status
+    ]);
+    return {
+      ok: true,
+      mensagem: 'Recado publicado com sucesso no mural!',
+      recado: {
+        id: id,
+        dataHora: dataHora,
+        autorNome: isDocente ? autorNome : nomeCurto_(autorNome),
+        papel: papel,
+        tipoDestinatario: tipoDest,
+        projetoIdAlvo: projAlvo || null,
+        equipeAlvo: equipeAlvo,
+        titulo: titulo,
+        conteudo: conteudo,
+        categoria: categoria,
+        linkApoio: linkApoio,
+        fixado: fixado,
+        status: status,
+        podeExcluir: true
+      },
+      recados: lerRecados_(usuario)
+    };
+  });
 }
 
 /**
  * Exclui um recado do mural (docente ou próprio autor).
  */
 function excluirRecado_(idAlvo, usuario) {
+  if (!usuario || usuario.status !== 'ativo') {
+    throw new Error('Acesso negado.');
+  }
   if (!idAlvo) throw new Error('ID do recado inválido.');
-  var ss = controle_();
-  var aba = ss.getSheetByName('recados');
-  if (!aba) throw new Error('Aba recados não encontrada.');
+  return comTrava_(function () {
+    var ss = controle_();
+    var aba = ss.getSheetByName('recados');
+    if (!aba) throw new Error('Aba recados não encontrada.');
 
-  var valores = aba.getDataRange().getValues();
-  var linhaAlvo = -1;
-  var autorRecado = '';
+    var valores = aba.getDataRange().getDisplayValues();
+    var linhaAlvo = -1;
+    var autorRecado = '';
 
-  for (var i = 1; i < valores.length; i++) {
-    if (String(valores[i][0]) === String(idAlvo)) {
-      linhaAlvo = i + 1;
-      autorRecado = String(valores[i][3] || '').toLowerCase().trim();
-      break;
+    for (var i = 1; i < valores.length; i++) {
+      if (String(valores[i][0]).trim() === String(idAlvo).trim()) {
+        linhaAlvo = i + 1;
+        autorRecado = String(valores[i][3] || '').toLowerCase().trim();
+        break;
+      }
     }
-  }
 
-  if (linhaAlvo === -1) {
-    throw new Error('Recado ' + idAlvo + ' não foi encontrado.');
-  }
+    if (linhaAlvo === -1) {
+      throw new Error('Recado ' + idAlvo + ' não foi encontrado.');
+    }
 
-  var isDocente = usuario && usuario.papel === 'docente';
-  var isAutor = usuario && usuario.email && usuario.email.toLowerCase().trim() === autorRecado;
+    var isDocente = usuario.papel === 'docente';
+    var isAutor = !!(usuario.email && String(usuario.email).toLowerCase().trim() === autorRecado);
 
-  if (!isDocente && !isAutor) {
-    throw new Error('Acesso negado: você só pode excluir recados criados por você mesmo.');
-  }
+    if (!isDocente && !isAutor) {
+      throw new Error('Acesso negado: você só pode excluir recados criados por você mesmo.');
+    }
 
-  aba.deleteRow(linhaAlvo);
-  return { ok: true, mensagem: 'Recado excluído com sucesso do mural.' };
+    aba.deleteRow(linhaAlvo);
+    return { ok: true, mensagem: 'Recado excluído com sucesso do mural.', recados: lerRecados_(usuario) };
+  });
 }
 
 
