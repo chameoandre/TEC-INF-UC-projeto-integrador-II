@@ -385,6 +385,9 @@
     return Number(mapa[String(projId)] || 0);
   }
 
+  // URL oficial de submissão direta do COTB 2027 no sistema JEMS da SBC
+  var JEMS_COTB_URL = 'https://jems3.sbc.org.br/cotb2027';
+
   // =========================================================================
   // 1. MODAL DE SUBMISSÃO COTB / JEMS (ALUNOS E CONFERÊNCIA DOCENTE)
   // =========================================================================
@@ -431,13 +434,18 @@
 
     var modAtual = cotb.modalidade || 'Artigo Completo (6–8 págs)';
     var html =
-      i.cabecalho('Submissão do Artigo no COTB 2027 (JEMS)', '#' + dd(projId) + ' — ' + esc(proj.title)) +
-      '<div style="background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.4);border-left:3px solid var(--accent-amber);border-radius:8px;padding:0.65rem 0.85rem;margin-bottom:0.85rem;font-size:0.82rem;color:var(--text-main);line-height:1.45;">' +
-        '<i class="fa-solid fa-triangle-exclamation" style="color:var(--accent-amber);"></i> ' +
-        '<strong>Atenção à edição do evento:</strong> a submissão na plataforma JEMS deve ser feita no <strong>COTB 2027</strong> (edição que ocorre no próximo ano).' +
+      i.cabecalho('Submissão do Artigo no COTB 2027 (Sistema JEMS)', '#' + dd(projId) + ' — ' + esc(proj.title)) +
+      '<div style="background:linear-gradient(135deg, rgba(37,99,235,0.16) 0%, rgba(14,165,233,0.08) 100%);border:1px solid rgba(59,130,246,0.45);border-left:4px solid #3b82f6;border-radius:9px;padding:0.8rem 0.95rem;margin-bottom:0.85rem;display:flex;justify-content:space-between;align-items:center;gap:0.75rem;flex-wrap:wrap;">' +
+        '<div style="flex:1 1 260px;min-width:0;font-size:0.82rem;color:var(--text-main);line-height:1.45;">' +
+          '<div style="font-weight:700;color:#60a5fa;margin-bottom:0.2rem;"><i class="fa-solid fa-cloud-arrow-up"></i> 1º Passo — Submeter diretamente pelo sistema JEMS (SBC)</div>' +
+          'A submissão oficial do artigo ao <strong>COTB 2027</strong> (edição do próximo ano) é feita no sistema JEMS em <a href="' + JEMS_COTB_URL + '" target="_blank" rel="noopener" style="color:#60a5fa;font-weight:700;text-decoration:underline;">jems3.sbc.org.br/cotb2027</a>.' +
+        '</div>' +
+        '<a href="' + JEMS_COTB_URL + '" target="_blank" rel="noopener" class="btn btn-primary" style="background:#2563eb;border-color:#3b82f6;color:#fff;font-size:0.8rem;font-weight:700;padding:0.5rem 0.9rem;text-decoration:none;white-space:nowrap;">' +
+          '<i class="fa-solid fa-paper-plane"></i> Abrir JEMS · COTB 2027 <i class="fa-solid fa-arrow-up-right-from-square"></i>' +
+        '</a>' +
       '</div>' +
-      '<p style="font-size:0.84rem;color:var(--text-muted);margin:0 0 0.9rem;line-height:1.45;">' +
-        'Após submeter o artigo no <strong>COTB 2027</strong> via plataforma <strong>JEMS (SBC)</strong>, informe abaixo o <strong>código de identificação (ID)</strong> do trabalho e cole o <strong>texto de confirmação</strong> exibido na tela ou enviado por e-mail pelo JEMS.' +
+      '<p style="font-size:0.83rem;color:var(--text-muted);margin:0 0 0.9rem;line-height:1.45;">' +
+        '<strong>2º Passo — Assinalar a submissão no dashboard:</strong> após enviar o PDF no <strong>JEMS</strong>, informe abaixo o <strong>código de identificação (ID)</strong> do trabalho e cole o <strong>texto de confirmação</strong> exibido na tela ou enviado por e-mail pelo sistema JEMS.' +
       '</p>' +
       '<form id="pi2-form-cotb" class="pi2-form">' +
         '<div style="display:grid;grid-template-columns:1fr 1fr;gap:0.75rem;">' +
@@ -1166,7 +1174,7 @@
             '</div>' +
             '<div class="pi2-legenda-item">' +
               '<div class="pi2-legenda-tit"><span class="pi2-legenda-dot" style="background:var(--accent-cyan);"></span>N3 · Artigo COTB 2027 / JEMS (' + w.cotb + '%)</div>' +
-              '<p>Artigo completo ou resumo estendido (ACM/SBC) submetido ao <strong>COTB 2027 (edição do ano que vem)</strong> + registro obrigatório do <strong>Código ID</strong> e do <strong>texto de confirmação</strong> da plataforma JEMS.</p>' +
+              '<p>Artigo completo ou resumo estendido (ACM/SBC) submetido pelo <strong>sistema JEMS da SBC</strong> (<a href="' + JEMS_COTB_URL + '" target="_blank" rel="noopener" style="color:#60a5fa;font-weight:700;text-decoration:underline;">jems3.sbc.org.br/cotb2027</a>) + registro obrigatório do <strong>Código ID</strong> e do <strong>texto de confirmação</strong> aqui no dashboard.</p>' +
             '</div>' +
             '<div class="pi2-legenda-item">' +
               '<div class="pi2-legenda-tit"><span class="pi2-legenda-dot" style="background:var(--accent-blue);"></span>N4 · Pontualidade (' + w.pontualidade + '%)</div>' +
@@ -1195,16 +1203,25 @@
                 '<h3 style="font-size:1.2rem;font-weight:700;color:var(--text-main);margin:0.35rem 0 0.15rem 0;">' + esc(meu.projeto.title) + '</h3>' +
                 '<span style="font-size:0.8rem;color:var(--text-muted);"><i class="fa-solid ' + (meuIndiv ? 'fa-user' : 'fa-users') + '" style="color:var(--accent-blue);"></i> ' + esc(meu.projeto.team) + '</span>' +
               '</div>' +
-              '<div style="display:flex;gap:0.6rem;align-items:center;flex-wrap:wrap;">' +
+              '<div style="display:flex;gap:0.55rem;align-items:center;flex-wrap:wrap;">' +
+                '<a href="' + JEMS_COTB_URL + '" target="_blank" rel="noopener" class="btn btn-primary" style="background:#2563eb;border-color:#3b82f6;color:#fff;font-size:0.8rem;padding:0.45rem 0.85rem;text-decoration:none;" title="Abrir sistema de submissões JEMS direto no COTB 2027">' +
+                  '<i class="fa-solid fa-cloud-arrow-up"></i> Submeter no JEMS (COTB 2027) <i class="fa-solid fa-arrow-up-right-from-square" style="font-size:0.72rem;"></i>' +
+                '</a>' +
+                '<button type="button" class="btn btn-primary" onclick="PI2.abrirModalSubmissaoCotb(' + meu.projeto.id + ')" style="background:var(--ifsc-green);color:#fff;font-size:0.8rem;padding:0.45rem 0.85rem;">' +
+                  '<i class="fa-solid fa-file-circle-check"></i> ' + (meu.cotb.enviado ? 'Ver/Editar Comprovante COTB (#' + esc(meu.cotb.idJems) + ')' : 'Assinalar Submissão COTB (JEMS)') +
+                '</button>' +
                 '<button type="button" class="btn btn-outline" onclick="PI2.abrirModalSlidesApresentacao && PI2.abrirModalSlidesApresentacao(' + meu.projeto.id + ')" style="border-color:var(--accent-purple,#a855f7);color:var(--accent-purple,#a855f7);font-size:0.8rem;padding:0.45rem 0.85rem;">' +
                   '<i class="fa-solid fa-display"></i> ' + (meu.vagaApr && meu.vagaApr.slides ? 'Trocar Slides da Banca' : 'Enviar Slides da Banca') +
-                '</button>' +
-                '<button type="button" class="btn btn-primary" onclick="PI2.abrirModalSubmissaoCotb(' + meu.projeto.id + ')" style="background:var(--ifsc-green);color:#fff;font-size:0.8rem;padding:0.45rem 0.85rem;">' +
-                  '<i class="fa-solid fa-paper-plane"></i> ' + (meu.cotb.enviado ? 'Ver/Editar Submissão COTB (#' + esc(meu.cotb.idJems) + ')' : 'Registrar Submissão COTB (JEMS)') +
                 '</button>' +
                 (paresAberto() ? '<button type="button" class="btn btn-outline" onclick="PI2.abrirModalAvaliarPares(' + meu.projeto.id + ')" style="border-color:var(--accent-cyan);color:var(--accent-cyan);font-size:0.8rem;padding:0.45rem 0.85rem;"><i class="fa-solid ' + (meuIndiv ? 'fa-user-check' : 'fa-user-group') + '"></i> ' + (meuIndiv ? 'Autoavaliação de Participação' : 'Avaliar Colegas do Grupo') + '</button>' : '') +
               '</div>' +
             '</div>' +
+
+            (!meu.cotb.enviado ? (
+              '<div style="background:rgba(37,99,235,0.1);border:1px solid rgba(59,130,246,0.35);border-left:4px solid #3b82f6;border-radius:8px;padding:0.6rem 0.85rem;margin-bottom:0.9rem;font-size:0.8rem;color:var(--text-main);line-height:1.45;">' +
+                '<i class="fa-solid fa-circle-info" style="color:#60a5fa;"></i> <strong>Submissão COTB 2027 (via sistema JEMS):</strong> primeiro envie o artigo em <a href="' + JEMS_COTB_URL + '" target="_blank" rel="noopener" style="color:#60a5fa;font-weight:700;text-decoration:underline;">jems3.sbc.org.br/cotb2027</a> e depois clique em <strong>Assinalar Submissão COTB (JEMS)</strong> acima para informar o Código ID e o comprovante.' +
+              '</div>'
+            ) : '') +
 
             '<div class="pi2-boletim-grid">' +
               '<div class="pi2-boletim-card"><div class="pi2-boletim-lbl">N1 · Projeto (' + w.projeto + '%)</div>' + badgeNotaMini(c.notas.projeto, meu.status === 'aprovado' ? 'Conforme' : 'Ajustar') + '</div>' +
@@ -1587,7 +1604,7 @@
                 '<pre class="pi2-cotb-pre">' + esc(cotb.confirmacao || cotb.bruto) + '</pre>'
               ) : (
                 '<div style="display:flex;justify-content:space-between;align-items:center;gap:0.75rem;flex-wrap:wrap;">' +
-                  '<span style="font-size:0.84rem;color:var(--text-muted);"><i class="fa-solid fa-clock"></i> A equipe ainda não registrou o código ID do JEMS e o texto de confirmação.</span>' +
+                  '<span style="font-size:0.84rem;color:var(--text-muted);"><i class="fa-solid fa-clock"></i> A equipe ainda não registrou o código ID do JEMS e o texto de confirmação (<a href="' + JEMS_COTB_URL + '" target="_blank" rel="noopener" style="color:#60a5fa;text-decoration:underline;">jems3.sbc.org.br/cotb2027</a>).</span>' +
                   '<button type="button" class="pi2-btn mini" onclick="PI2.abrirModalSubmissaoCotb(' + projId + ')"><i class="fa-solid fa-plus"></i> Registrar manualmente</button>' +
                 '</div>'
               )) +

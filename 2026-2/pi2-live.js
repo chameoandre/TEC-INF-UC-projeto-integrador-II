@@ -1110,18 +1110,19 @@ function linhasParaProjetos(linhas) {
     if (!PI2.usuario && !loginConfigurado()) return '';
     var p = projetoBruto(id);
     var cotb = parseCotb(p && ((p.papers && p.papers.paper4) || p.cotbStatus));
-    var cotbLabel = cotb.enviado ? ('COTB #' + esc(cotb.idJems || 'OK')) : 'COTB/JEMS';
-    var cotbEstilo = cotb.enviado ? ' style="background:rgba(34,197,94,0.16);border-color:rgba(34,197,94,0.45);color:var(--ifsc-green-light);"' : ' style="background:rgba(14,165,233,0.12);border-color:rgba(14,165,233,0.35);color:var(--accent-cyan);"';
+    var cotbLabel = cotb.enviado ? ('COTB #' + esc(cotb.idJems || 'OK')) : 'Assinalar COTB (JEMS)';
+    var cotbEstilo = cotb.enviado ? ' style="background:rgba(34,197,94,0.16);border-color:rgba(34,197,94,0.45);color:var(--ifsc-green-light);"' : ' style="background:rgba(37,99,235,0.16);border-color:rgba(59,130,246,0.45);color:#60a5fa;"';
     if (compacto) {
       return (ehDocente() ? '<button type="button" class="link-btn pi2-notas-btn" data-pi2-notas="' + id + '" title="Avaliar blocos de notas deste projeto"><i class="fa-solid fa-clipboard-list"></i> Avaliar</button> ' : '') +
         (ehDocente() ? '<button type="button" class="link-btn" data-pi2-demanda="' + id + '" title="Criar demanda para esta equipe"><i class="fa-solid fa-bullhorn"></i> Demanda</button> ' : '') +
-        '<button type="button" class="link-btn" data-pi2-cotb="' + id + '"' + cotbEstilo + ' title="Registrar ou consultar código JEMS e confirmação da submissão ao COTB"><i class="fa-solid fa-paper-plane"></i> ' + cotbLabel + '</button> ' +
+        '<button type="button" class="link-btn" data-pi2-cotb="' + id + '"' + cotbEstilo + ' title="Submeter ao COTB 2027 pelo sistema JEMS (jems3.sbc.org.br/cotb2027) e assinalar o comprovante do grupo"><i class="fa-solid fa-paper-plane"></i> ' + cotbLabel + '</button> ' +
         '<button type="button" class="link-btn pi2-editar-ficha" data-pi2-ficha="' + id + '" title="Editar objetivos (Geral e D1-D4), experimentos, trabalhos relacionados e ficha"><i class="fa-solid fa-sliders"></i> Editar ficha</button> ' +
         '<button type="button" class="link-btn pi2-registrar" data-pi2-registrar="' + id + '" title="Registrar um avanço deste projeto"><i class="fa-solid fa-pen-to-square"></i> Registrar</button> ' +
         '<button type="button" class="link-btn pi2-recado-btn" data-pi2-recado="' + id + '" title="' + (ehDocente() ? 'Enviar recado no mural para esta equipe' : 'Publicar um recado ou formulário no Mural da Turma') + '"><i class="fa-solid fa-comment-medical"></i> Recado</button>';
     }
     return '<button type="button" class="pi2-btn mini primario" data-pi2-registrar="' + id + '"><i class="fa-solid fa-pen-to-square"></i> Registrar avanço</button> ' +
-      '<button type="button" class="pi2-btn mini" data-pi2-cotb="' + id + '"><i class="fa-solid fa-paper-plane"></i> Submissão COTB (JEMS)</button> ' +
+      '<a href="https://jems3.sbc.org.br/cotb2027" target="_blank" rel="noopener" class="pi2-btn mini" style="background:rgba(37,99,235,0.16);border-color:rgba(59,130,246,0.45);color:#60a5fa;text-decoration:none;" title="Abrir submissão direta do COTB 2027 no sistema JEMS da SBC"><i class="fa-solid fa-cloud-arrow-up"></i> Submeter no JEMS (COTB 2027)</a> ' +
+      '<button type="button" class="pi2-btn mini" data-pi2-cotb="' + id + '"><i class="fa-solid fa-file-circle-check"></i> ' + (cotb.enviado ? ('Comprovante COTB #' + esc(cotb.idJems || 'OK')) : 'Assinalar Submissão COTB (JEMS)') + '</button> ' +
       '<button type="button" class="pi2-btn mini" data-pi2-recado="' + id + '"><i class="fa-solid fa-comment-medical"></i> Recado no Mural</button> ' +
       '<button type="button" class="pi2-btn mini" data-pi2-links="' + id + '"><i class="fa-solid fa-link"></i> Links</button> ' +
       '<button type="button" class="pi2-btn mini" data-pi2-ficha="' + id + '"><i class="fa-solid fa-sliders"></i> Atualizar ficha</button>' +
