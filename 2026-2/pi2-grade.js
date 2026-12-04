@@ -43,7 +43,7 @@
     return isNaN(n) ? null : Math.max(0, Math.min(2, n));
   }
 
-  // 5 critérios oficiais da Banca de Apresentação Final (2,0 pts cada = 10,0)
+  // 7 critérios oficiais da Banca de Apresentação Final (até 2,0 pts cada, convertidos proporcionalmente para 0–10,0)
   var CRITERIOS_BANCA = [
     {
       k: 'equipe',
@@ -81,6 +81,35 @@
       desc: 'Respeito ao limite de até 10 min, encadeamento lógico da fala e clareza dos slides.',
       legadoBool: 'apresentacao_tempo',
       icone: 'fa-stopwatch'
+    },
+    {
+      k: 'entrega_slides',
+      rotulo: 'Entrega da Apresentação (Slides) no Prazo',
+      rotuloIndiv: 'Entrega da Apresentação (Vídeo/Slides) no Prazo',
+      desc: 'Envio prévio dos slides/apresentação do trabalho dentro do prazo (pontuação reduzida em caso de atraso).',
+      descIndiv: 'Envio do vídeo gravado / slides da apresentação individual dentro do prazo (pontuação reduzida em caso de atraso).',
+      legadoBool: null,
+      icone: 'fa-file-arrow-up',
+      niveis: [
+        { val: '0,0', num: 0, rotulo: 'Não entregou', cls: 'n0' },
+        { val: '1,0', num: 1, rotulo: 'Com atraso', cls: 'n1' },
+        { val: '1,5', num: 1.5, rotulo: 'Atraso leve', cls: 'n2' },
+        { val: '2,0', num: 2, rotulo: 'No prazo', cls: 'n3' }
+      ]
+    },
+    {
+      k: 'respeito_colegas',
+      rotulo: 'Educação & Respeito às Apresentações dos Colegas',
+      desc: 'Postura educada, atenção, silêncio e respeito durante as apresentações dos demais grupos da turma.',
+      descIndiv: 'Postura cordial, educação e respeito na interação com colegas e docentes durante a etapa de apresentações.',
+      legadoBool: null,
+      icone: 'fa-ear-listen',
+      niveis: [
+        { val: '0,0', num: 0, rotulo: 'Desrespeitoso', cls: 'n0' },
+        { val: '1,0', num: 1, rotulo: 'Parcial', cls: 'n1' },
+        { val: '1,5', num: 1.5, rotulo: 'Bom', cls: 'n2' },
+        { val: '2,0', num: 2, rotulo: 'Exemplar', cls: 'n3' }
+      ]
     }
   ];
 
@@ -90,6 +119,20 @@
     { val: '1,5', num: 1.5, rotulo: 'Bom', cls: 'n2' },
     { val: '2,0', num: 2, rotulo: 'Excelente', cls: 'n3' }
   ];
+
+  function calcularNotaBancaProporcional(soma, preenchidos) {
+    if (!preenchidos || preenchidos <= 0) return null;
+    var maxPreenchido = preenchidos * 2;
+    return Math.min(10, Math.round((((soma / maxPreenchido) * 10) + 1e-9) * 10) / 10);
+  }
+
+  function textoBadgeBanca(soma, preenchidos) {
+    var totalCrit = CRITERIOS_BANCA.length;
+    if (!preenchidos || preenchidos <= 0) return '0/' + totalCrit + ' critérios preenchidos';
+    var maxPreenchido = preenchidos * 2;
+    var nota10 = calcularNotaBancaProporcional(soma, preenchidos);
+    return fmtNota(nota10) + ' / 10,0 (' + fmtNota(soma) + '/' + fmtNota(maxPreenchido) + ' pts · ' + preenchidos + '/' + totalCrit + ' critérios)';
+  }
 
   function lerCriteriosBanca(crit) {
     var mapa = (crit && crit.apresentacao_criterios && typeof crit.apresentacao_criterios === 'object')
@@ -118,7 +161,18 @@
       }
       if (dados[c.k].obs) comObs++;
     });
-    return { dados: dados, preenchidos: preenchidos, comObs: comObs, soma: Math.min(10, Math.round((soma + 1e-9) * 10) / 10) };
+    var somaArr = Math.round((soma + 1e-9) * 10) / 10;
+    var maxPreenchido = preenchidos * 2;
+    var nota10 = calcularNotaBancaProporcional(soma, preenchidos);
+    return {
+      dados: dados,
+      preenchidos: preenchidos,
+      total: CRITERIOS_BANCA.length,
+      comObs: comObs,
+      soma: somaArr,
+      maxPreenchido: maxPreenchido,
+      nota10: nota10 === null ? 0 : nota10
+    };
   }
 
   function renderCriteriosBancaHtml(proj, crit, prefixo) {
@@ -128,7 +182,8 @@
       var item = dados[c.k];
       var titulo = (indiv && c.rotuloIndiv) ? c.rotuloIndiv : c.rotulo;
       var desc = (indiv && c.descIndiv) ? c.descIndiv : c.desc;
-      var botoes = NIVEIS_BANCA.map(function (nv) {
+      var niveis = c.niveis || NIVEIS_BANCA;
+      var botoes = niveis.map(function (nv) {
         var ativo = item.num !== null && Math.abs(item.num - nv.num) < 0.01;
         return '<button type="button" class="pi2-nivel-btn ' + nv.cls + (ativo ? ' active' : '') + '" data-banca-pref="' + prefixo + '" data-banca-k="' + c.k + '" data-banca-val="' + nv.val + '" title="' + nv.rotulo + ' (' + nv.val + ' pts)">' +
           '<strong>' + nv.val + '</strong><span>' + nv.rotulo + '</span>' +
@@ -172,15 +227,16 @@
       });
       var badgeSoma = $('#' + prefixo + '-banca-soma-badge', raiz);
       if (badgeSoma) {
-        badgeSoma.textContent = preenchidos > 0 ? (fmtNota(Math.min(10, soma)) + ' / 10,0 (' + preenchidos + '/5 critérios)') : '0/5 critérios preenchidos';
+        badgeSoma.textContent = textoBadgeBanca(soma, preenchidos);
       }
       if (preenchidos > 0) {
-        var nf = fmtNota(Math.min(10, soma));
+        var nota10 = calcularNotaBancaProporcional(soma, preenchidos);
+        var nf = fmtNota(nota10);
         var inpTotal = $(selNotaTotal, raiz);
         if (inpTotal) inpTotal.value = nf;
         var selSt = $(selStatus, raiz);
         if (selSt && selSt.value !== 'ausente') {
-          selSt.value = soma >= 7 ? 'realizada' : 'ajustar';
+          selSt.value = nota10 >= 7 ? 'realizada' : 'ajustar';
         }
       }
       if (typeof onChange === 'function') onChange();
@@ -231,7 +287,7 @@
         var n = inp ? parseNotaCrit(inp.value) : null;
         if (n !== null) { s0 += n; p0++; }
       });
-      badgeInit.textContent = p0 > 0 ? (fmtNota(Math.min(10, s0)) + ' / 10,0 (' + p0 + '/5 critérios)') : '0/5 critérios preenchidos';
+      badgeInit.textContent = textoBadgeBanca(s0, p0);
     }
   }
 
@@ -766,8 +822,11 @@
       '</div>';
     }).filter(Boolean).join('');
     if (!linhas) return '';
+    var resumoPts = res.preenchidos > 0
+      ? (' · ' + fmtNota(res.soma) + '/' + fmtNota(res.maxPreenchido) + ' pts → ' + fmtNota(res.nota10) + '/10,0')
+      : '';
     return '<div class="pi2-banca-res-box">' +
-      '<div class="pi2-banca-res-head"><i class="fa-solid fa-list-check" style="color:var(--accent-purple,#a855f7);"></i> <strong>Critérios da Banca de Apresentação (' + res.preenchidos + '/5)</strong></div>' +
+      '<div class="pi2-banca-res-head"><i class="fa-solid fa-list-check" style="color:var(--accent-purple,#a855f7);"></i> <strong>Critérios da Banca de Apresentação (' + res.preenchidos + '/' + CRITERIOS_BANCA.length + esc(resumoPts) + ')</strong></div>' +
       '<div class="pi2-banca-res-grid">' + linhas + '</div>' +
     '</div>';
   }
@@ -959,11 +1018,11 @@
 
         // RESUMO DE SOMA + ATALHO TODOS 2,0
         '<div class="pi2-banca-subbar">' +
-          '<span id="painel-banca-soma-badge" class="pi2-banca-soma-pill">0/5 critérios preenchidos</span>' +
-          '<button type="button" class="pi2-btn mini" id="painel-banca-todos-max" title="Preencher todos os 5 critérios com 2,0 (nota 10,0)"><i class="fa-solid fa-wand-magic-sparkles"></i> Marcar tudo 2,0</button>' +
+          '<span id="painel-banca-soma-badge" class="pi2-banca-soma-pill">0/' + CRITERIOS_BANCA.length + ' critérios preenchidos</span>' +
+          '<button type="button" class="pi2-btn mini" id="painel-banca-todos-max" title="Preencher todos os ' + CRITERIOS_BANCA.length + ' critérios com 2,0 (nota 10,0)"><i class="fa-solid fa-wand-magic-sparkles"></i> Marcar tudo 2,0</button>' +
         '</div>' +
 
-        // OS 5 CRITÉRIOS INTERATIVOS
+        // OS 7 CRITÉRIOS INTERATIVOS
         renderCriteriosBancaHtml(pBruto, crit, 'painel') +
 
         // FECHAMENTO DA BANCA
@@ -1134,7 +1193,7 @@
           '</div>' +
           '<div style="display:flex;gap:0.45rem;align-items:center;flex-wrap:wrap;">' +
             (isDocente ? (
-              '<button class="btn ' + (BANCA_STATE.ativo ? 'btn-primary' : 'btn-outline') + '" onclick="PI2.alternarPainelBanca()" style="font-size:0.78rem;padding:0.4rem 0.78rem;font-weight:700;' + (BANCA_STATE.ativo ? 'background:var(--accent-purple,#7c3aed);color:#fff;border-color:var(--accent-purple,#7c3aed);' : 'color:var(--accent-purple,#a855f7);border-color:rgba(168,85,247,0.45);') + '" title="Abrir painel rápido da Banca com os 5 critérios e cronômetro de 10 min"><i class="fa-solid fa-person-chalkboard"></i> Avaliação da Banca</button>' +
+              '<button class="btn ' + (BANCA_STATE.ativo ? 'btn-primary' : 'btn-outline') + '" onclick="PI2.alternarPainelBanca()" style="font-size:0.78rem;padding:0.4rem 0.78rem;font-weight:700;' + (BANCA_STATE.ativo ? 'background:var(--accent-purple,#7c3aed);color:#fff;border-color:var(--accent-purple,#7c3aed);' : 'color:var(--accent-purple,#a855f7);border-color:rgba(168,85,247,0.45);') + '" title="Abrir painel rápido da Banca com os ' + CRITERIOS_BANCA.length + ' critérios e cronômetro de 10 min"><i class="fa-solid fa-person-chalkboard"></i> Avaliação da Banca</button>' +
               '<button class="btn btn-outline" onclick="PI2.abrirModalPesosGrade()" style="font-size:0.78rem;padding:0.4rem 0.75rem;" title="Ajustar pesos percentuais dos 5 blocos"><i class="fa-solid fa-scale-balanced"></i> Pesos</button>' +
               '<button class="btn btn-outline" onclick="PI2.abrirModalParesDocente()" style="font-size:0.78rem;padding:0.4rem 0.75rem;color:var(--accent-cyan);" title="Ver todas as avaliações de pares enviadas pelos grupos"><i class="fa-solid fa-user-group"></i> Pares da Turma</button>' +
               '<button class="btn btn-outline" onclick="PI2.alternarParesSemestreUI()" style="font-size:0.78rem;padding:0.4rem 0.75rem;color:' + (paresAberto() ? 'var(--ifsc-green-light)' : 'var(--text-dim)') + ';" title="Abrir ou fechar avaliação de pares para os estudantes"><i class="fa-solid ' + (paresAberto() ? 'fa-lock-open' : 'fa-lock') + '"></i> Pares: ' + (paresAberto() ? 'Abertos' : 'Fechados') + '</button>' +
@@ -1170,7 +1229,7 @@
             '</div>' +
             '<div class="pi2-legenda-item">' +
               '<div class="pi2-legenda-tit"><span class="pi2-legenda-dot" style="background:var(--accent-purple,#a855f7);"></span>N2 · Apresentação Final / Banca (' + w.apresentacao + '%)</div>' +
-              '<p>5 critérios (até 2,0 pts cada = 10,0): Participação de todos do grupo, Cordialidade &amp; Postura, Demonstração de Código/Funcionalidades, Domínio Técnico/Método &amp; Resultados e Gestão do Tempo (≤ 10 min) &amp; Slides.</p>' +
+              '<p>7 critérios (até 2,0 pts cada, convertidos proporcionalmente para 0–10,0): Participação de todos do grupo, Cordialidade &amp; Postura, Demonstração de Código/Funcionalidades, Domínio Técnico/Método &amp; Resultados, Gestão do Tempo (≤ 10 min) &amp; Slides, Entrega da Apresentação no Prazo e Educação &amp; Respeito às Apresentações dos Colegas.</p>' +
             '</div>' +
             '<div class="pi2-legenda-item">' +
               '<div class="pi2-legenda-tit"><span class="pi2-legenda-dot" style="background:var(--accent-cyan);"></span>N3 · Artigo COTB 2027 / JEMS (' + w.cotb + '%)</div>' +
@@ -1270,7 +1329,7 @@
               '<th style="width:42px;">#</th>' +
               '<th style="min-width:210px;">Projeto, Equipe &amp; Rubricas</th>' +
               '<th style="min-width:92px;text-align:center;" title="Objetivo Geral, 4 Degraus (D1–D4) e Artefatos (Overleaf, GitHub, Diagrama, Pitch)">N1 Projeto<br><small style="font-weight:500;">(' + w.projeto + '%)</small></th>' +
-              '<th style="min-width:110px;text-align:center;" title="Apresentação Final em 03/12 ou 10/12 — 5 critérios (2,0 pts cada): Participação do Grupo, Cordialidade & Postura, Demo de Código/Funcionalidades, Domínio Técnico/Resultados e Tempo/Slides">N2 Banca<br><small style="font-weight:500;">(' + w.apresentacao + '%)</small></th>' +
+              '<th style="min-width:110px;text-align:center;" title="Apresentação Final em 03/12 ou 10/12 — 7 critérios (até 2,0 pts cada, convertidos proporcionalmente para 0–10): Participação do Grupo, Cordialidade & Postura, Demo de Código/Funcionalidades, Domínio Técnico/Resultados, Tempo/Slides, Entrega no Prazo e Educação & Respeito aos Colegas">N2 Banca<br><small style="font-weight:500;">(' + w.apresentacao + '%)</small></th>' +
               '<th style="min-width:125px;text-align:center;" title="Artigo submetido ao COTB 2027 (edição do ano que vem, ACM/SBC) + Código ID e texto de confirmação da plataforma JEMS">N3 COTB 2027<br><small style="font-weight:500;">(' + w.cotb + '%)</small></th>' +
               '<th style="min-width:85px;text-align:center;" title="Cumprimento dos prazos das demandas, checkpoints e entregas solicitadas">N4 Pont.<br><small style="font-weight:500;">(' + w.pontualidade + '%)</small></th>' +
               '<th style="min-width:95px;text-align:center;" title="Engajamento e participação na equipe com base na avaliação sigilosa entre integrantes">N5 Pares<br><small style="font-weight:500;">(' + w.participacao + '%)</small></th>' +
@@ -1296,7 +1355,7 @@
                   ? '<div style="margin-top:0.2rem;"><a href="' + esc(item.vagaApr.slides) + '" target="_blank" rel="noopener" class="pi2-apr-slides" style="font-size:0.68rem;padding:0.12rem 0.42rem;" title="Abrir slides da apresentação"><i class="fa-solid fa-play"></i> Slides</a></div>'
                   : '';
                 var critTag = resCritBanca.preenchidos > 0
-                  ? '<div style="font-size:0.65rem;color:var(--accent-purple,#a855f7);margin-top:0.1rem;font-weight:600;">' + resCritBanca.preenchidos + '/5 critérios</div>'
+                  ? '<div style="font-size:0.65rem;color:var(--accent-purple,#a855f7);margin-top:0.1rem;font-weight:600;">' + resCritBanca.preenchidos + '/' + CRITERIOS_BANCA.length + ' critérios</div>'
                   : '';
                 var colApr = '';
                 if (c.notas.apresentacao !== null) {
@@ -1568,8 +1627,8 @@
                   : ' <button type="button" class="pi2-btn mini" onclick="PI2.abrirModalSlidesApresentacao && PI2.abrirModalSlidesApresentacao(' + projId + ')"><i class="fa-solid fa-display"></i> Cadastrar slides</button>') +
               '</span>' +
               '<span style="display:inline-flex;align-items:center;gap:0.45rem;flex-wrap:wrap;">' +
-                '<span id="modal-banca-soma-badge" class="pi2-banca-soma-pill">0/5 critérios preenchidos</span>' +
-                '<button type="button" class="pi2-btn mini" id="modal-banca-todos-max" title="Marcar todos os 5 critérios com 2,0"><i class="fa-solid fa-wand-magic-sparkles"></i> Tudo 2,0</button>' +
+                '<span id="modal-banca-soma-badge" class="pi2-banca-soma-pill">0/' + CRITERIOS_BANCA.length + ' critérios preenchidos</span>' +
+                '<button type="button" class="pi2-btn mini" id="modal-banca-todos-max" title="Marcar todos os ' + CRITERIOS_BANCA.length + ' critérios com 2,0 (nota 10,0)"><i class="fa-solid fa-wand-magic-sparkles"></i> Tudo 2,0</button>' +
               '</span>' +
             '</div>' +
             renderCriteriosBancaHtml(proj, crit, 'modal') +

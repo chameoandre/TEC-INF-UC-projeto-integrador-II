@@ -762,7 +762,10 @@ function linhasParaProjetos(linhas) {
       return '<option value="' + n + '">Exp ' + n + (pendente(t) ? '' : ' — ' + esc(String(t).slice(0, 60))) + '</option>';
     }).join('');
     var demandasAbertas = (PI2.demandas || []).filter(function (d) {
-      return (d.projeto === '*' || Number(d.projeto) === Number(id)) && d.status !== 'concluida';
+      var podeFechar = ehDocente()
+        ? (d.projeto === '*' || Number(d.projeto) === Number(id))
+        : (d.projeto !== '*' && Number(d.projeto) === Number(id));
+      return podeFechar && d.status !== 'concluida';
     });
     var selectDemanda = demandasAbertas.length > 0 ? (
       '<div class="pi2-field" style="background:var(--chip-bg);padding:0.75rem;border-radius:var(--radius-sm,6px);border:1px solid var(--border-color);">' +
@@ -1418,10 +1421,18 @@ function linhasParaProjetos(linhas) {
           projsDemandas.map(function (d) {
             var isDone = d.status === 'concluida';
             var contagem = calcularContadorPrazo(d.prazo, isDone);
+            var obsEnc = String(d.evidencia || '').trim();
+            var obsLink = urlSegura(obsEnc);
+            var obsHtml = (isDone && obsEnc)
+              ? '<div style="margin-top:0.35rem;font-size:0.76rem;color:var(--text-muted);line-height:1.4;"><i class="fa-solid fa-comment-dots" style="color:var(--ifsc-green);"></i> ' +
+                  (obsLink ? '<a href="' + esc(obsLink) + '" target="_blank" rel="noopener" style="color:var(--accent-cyan);text-decoration:underline;">' + esc(obsLink) + '</a>' : esc(obsEnc)) +
+                '</div>'
+              : '';
             return '<div style="display:flex;justify-content:space-between;align-items:center;background:var(--bg-card);padding:0.6rem 0.8rem;border-radius:6px;border-left:3px solid ' + (isDone ? 'var(--ifsc-green)' : 'var(--accent-amber)') + ';font-size:0.82rem;gap:0.5rem;flex-wrap:wrap;">' +
-              '<div>' +
+              '<div style="flex:1 1 240px;min-width:0;">' +
                 '<strong>' + (d.projeto === '*' ? '[Geral] ' : '') + esc(d.titulo) + '</strong>' +
                 (d.prazo ? '<span style="color:var(--accent-amber);font-size:0.75rem;margin-left:0.5rem;"><i class="fa-solid fa-calendar-day"></i> ' + esc(d.prazo) + '</span>' : '') +
+                obsHtml +
               '</div>' +
               '<div style="display:flex;align-items:center;gap:0.4rem;">' +
                 contagem.html +
@@ -2890,24 +2901,65 @@ function linhasParaProjetos(linhas) {
     var d = (PI2.demandas || []).find(function (item) { return item.id === demandaId; });
     if (!d) return aviso('Demanda não encontrada.', 'warning');
 
+    if (d.projeto === '*' && !ehDocente()) {
+      return aviso('Demandas gerais da turma só podem ser encerradas por docentes.', 'warning');
+    }
     if (!ehDocente() && !podeEditar(d.projeto)) {
       return aviso('Você não tem permissão para concluir demandas deste projeto.', 'warning');
     }
 
-    var texto = prompt('Informe uma breve justificativa ou link de evidência da conclusão:');
-    if (texto === null) return;
+    var alvoRotulo = d.projeto === '*' ? 'Geral (Turma)' : ('Projeto #' + doisDigitos(d.projeto));
+    var corpo = abrirModal(
+      cabecalho('Encerrar demanda', alvoRotulo + ' — ' + esc(d.titulo)) +
+      '<div style="background:var(--chip-bg);border:1px solid var(--border-color);border-left:3px solid var(--ifsc-green);border-radius:var(--radius-sm,6px);padding:0.7rem 0.85rem;margin-bottom:0.9rem;font-size:0.82rem;color:var(--text-muted);line-height:1.45;">' +
+        '<div style="color:var(--text-main);font-weight:700;margin-bottom:0.2rem;">' + esc(d.titulo) + '</div>' +
+        (d.prazo ? '<div><i class="fa-solid fa-calendar-day"></i> Prazo: ' + esc(d.prazo) + '</div>' : '') +
+      '</div>' +
+      '<form class="pi2-form" id="pi2-form-encerrar-demanda">' +
+        '<div class="pi2-field">' +
+          '<label for="pi2-enc-obs">Observação de encerramento (opcional)</label>' +
+          '<textarea id="pi2-enc-obs" name="obs" rows="4" maxlength="300" placeholder="Ex.: Entrega conferida e validada; eventuais ressalvas ou encaminhamentos..."></textarea>' +
+          '<span class="pi2-hint">Campo em texto livre (até 300 caracteres). Não é necessário informar link ou endereço.</span>' +
+        '</div>' +
+        '<div class="pi2-acoes">' +
+          '<button type="button" class="pi2-btn" data-pi2-fechar>Cancelar</button>' +
+          '<button type="submit" class="pi2-btn primario"><i class="fa-solid fa-check-double"></i> Confirmar encerramento</button>' +
+        '</div>' +
+      '</form>'
+    );
 
-    api('concluirDemanda', { demandaId: demandaId, texto: texto, evidencia: texto }).then(function () {
-      d.status = 'concluida';
-      d.concluidaEm = new Date().toISOString();
-      d.concluidaPor = (PI2.usuario && (PI2.usuario.nome || PI2.usuario.email)) || 'Estudante';
-      d.evidencia = texto;
-      aviso('Demanda marcada como concluída!');
-      renderDemandasTab();
-      redesenhar();
-    }).catch(function (err) {
-      aviso('Erro ao concluir demanda: ' + (err.message || err), 'warning');
-    });
+    var obsEl = $('#pi2-enc-obs', corpo);
+    if (obsEl) setTimeout(function () { obsEl.focus(); }, 60);
+
+    var form = $('#pi2-form-encerrar-demanda', corpo);
+    if (form) {
+      form.onsubmit = function (ev) {
+        ev.preventDefault();
+        var obs = String((new FormData(form)).get('obs') || '').trim();
+        var btn = $('button[type="submit"]', form);
+        if (btn) {
+          btn.disabled = true;
+          btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Encerrando...';
+        }
+        // Envia evidencia vazia para o backend gravar a observação em texto livre (seguro_(body.texto)) sem exigir URL
+        api('concluirDemanda', { demandaId: demandaId, texto: obs, evidencia: '' }).then(function () {
+          d.status = 'concluida';
+          d.concluidaEm = new Date().toISOString();
+          d.concluidaPor = (PI2.usuario && (PI2.usuario.nome || PI2.usuario.email)) || 'Docente';
+          d.evidencia = obs;
+          fecharModal();
+          aviso('Demanda encerrada com sucesso!');
+          renderDemandasTab();
+          redesenhar();
+        }).catch(function (err) {
+          if (btn) {
+            btn.disabled = false;
+            btn.innerHTML = '<i class="fa-solid fa-check-double"></i> Confirmar encerramento';
+          }
+          aviso('Erro ao encerrar demanda: ' + (err.message || err), 'warning');
+        });
+      };
+    }
   }
 
   function removerDemanda(demandaId) {
@@ -3197,8 +3249,25 @@ function linhasParaProjetos(linhas) {
         ${demandas.map(function(d) {
           var isBroadcast = d.projeto === '*';
           var isDone = d.status === 'concluida';
-          var podeConcluir = PI2.usuario && (isDocente || podeEditar(d.projeto));
+          var podeConcluir = PI2.usuario && (isDocente || (!isBroadcast && podeEditar(d.projeto)));
           var contagem = calcularContadorPrazo(d.prazo, isDone);
+          var obsEnc = String(d.evidencia || '').trim();
+          var obsLink = urlSegura(obsEnc);
+          var dataConc = dataBr(d.concluidaEm);
+          var blocoEncerramento = isDone ? (
+            '<div style="background:rgba(34,197,94,0.08);border:1px solid rgba(34,197,94,0.28);border-left:3px solid var(--ifsc-green);border-radius:6px;padding:0.5rem 0.7rem;margin-bottom:0.75rem;font-size:0.78rem;color:var(--text-muted);line-height:1.45;">' +
+              '<div style="color:var(--ifsc-green-light,var(--ifsc-green));font-weight:700;margin-bottom:' + (obsEnc ? '0.25rem' : '0') + ';">' +
+                '<i class="fa-solid fa-circle-check"></i> Encerrada' +
+                (d.concluidaPor ? (' por ' + esc(d.concluidaPor)) : '') +
+                (dataConc ? (' em ' + esc(dataConc)) : '') +
+              '</div>' +
+              (obsEnc ? (
+                obsLink
+                  ? '<div><a href="' + esc(obsLink) + '" target="_blank" rel="noopener" style="color:var(--accent-cyan);text-decoration:underline;word-break:break-all;"><i class="fa-solid fa-arrow-up-right-from-square"></i> ' + esc(obsLink) + '</a></div>'
+                  : '<div style="color:var(--text-main);white-space:pre-line;">' + esc(obsEnc) + '</div>'
+              ) : '') +
+            '</div>'
+          ) : '';
 
           return `
             <div class="pi2-demanda-card ${isDone ? 'concluida' : ''}">
@@ -3221,6 +3290,7 @@ function linhasParaProjetos(linhas) {
                     <strong style="color:var(--accent-blue);"><i class="fa-solid fa-list-check"></i> Critérios / Rubrica:</strong> ${esc(d.criterios)}
                   </div>
                 ` : ''}
+                ${blocoEncerramento}
               </div>
 
               <div>

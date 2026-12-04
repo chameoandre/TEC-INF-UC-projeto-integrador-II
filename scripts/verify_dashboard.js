@@ -391,16 +391,37 @@ function rodarNivel2() {
     );
   }
 
-  // 2.3 Validar critérios da Banca (5 critérios × 2,0 pts = 10,0) em pi2-grade.js
+  // 2.3 Validar critérios da Banca (7 critérios × 2,0 pts convertidos proporcionalmente para 0–10,0) em pi2-grade.js
   const mCrit = gradeJs.match(/var CRITERIOS_BANCA\s*=\s*(\[[\s\S]*?\n  \]);/);
   assert(!!mCrit, 'Constante CRITERIOS_BANCA localizada em pi2-grade.js', 'CRITERIOS_BANCA ausente em pi2-grade.js');
   if (mCrit) {
     const crits = vm.runInNewContext('(' + mCrit[1] + ')');
     const keys = crits.map(function (c) { return c.k; });
     assert(
-      crits.length === 5 && keys.indexOf('equipe') >= 0 && keys.indexOf('cordialidade') >= 0 && keys.indexOf('demo') >= 0,
-      'CRITERIOS_BANCA contém os 5 critérios oficiais (máx. 10,0 pts)',
+      crits.length === 7 &&
+      keys.indexOf('equipe') >= 0 &&
+      keys.indexOf('cordialidade') >= 0 &&
+      keys.indexOf('demo') >= 0 &&
+      keys.indexOf('dominio') >= 0 &&
+      keys.indexOf('tempo') >= 0 &&
+      keys.indexOf('entrega_slides') >= 0 &&
+      keys.indexOf('respeito_colegas') >= 0,
+      'CRITERIOS_BANCA contém os 7 critérios oficiais (incluindo entrega no prazo e respeito aos colegas)',
       'CRITERIOS_BANCA fora do padrão esperado: ' + keys.join(', ')
+    );
+  }
+  const mProp = gradeJs.match(/function calcularNotaBancaProporcional\([^)]*\)[\s\S]*?\n  \}/);
+  assert(!!mProp, 'Função calcularNotaBancaProporcional() localizada em pi2-grade.js', 'calcularNotaBancaProporcional() ausente em pi2-grade.js');
+  if (mProp) {
+    const ctxB = vm.createContext({});
+    vm.runInContext(mProp[0], ctxB);
+    const n5 = ctxB.calcularNotaBancaProporcional(9.0, 5);
+    const n7Max = ctxB.calcularNotaBancaProporcional(14.0, 7);
+    const n7Parcial = ctxB.calcularNotaBancaProporcional(13.0, 7);
+    assert(
+      n5 === 9.0 && n7Max === 10.0 && n7Parcial === 9.3,
+      'Conversão proporcional da banca OK (9/10→9,0; 14/14→10,0; 13/14→9,3)',
+      'Conversão proporcional da banca inesperada: n5=' + n5 + ', n7Max=' + n7Max + ', n7Parcial=' + n7Parcial
     );
   }
 

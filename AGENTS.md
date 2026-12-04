@@ -236,6 +236,15 @@ no GitHub **não** atualiza o backend.
 - A pasta fica dentro do Google Drive. Arquivos `Icon` e `.DS_Store` são lixo do macOS e estão no `.gitignore`.
 - Mensagens de commit em português, no padrão `tipo(escopo): descrição` (`feat`, `fix`, `chore`, `docs`).
 
+- **04/12/2026 (Banca N2 ampliada para 7 critérios com conversão proporcional para 0–10)** — Evolução em `2026-2/pi2-grade.js?v=1.7` e `scripts/verify_dashboard.js` (sem alteração no `Code.gs`):
+  - Adicionados os critérios **6. Entrega da Apresentação (Slides) no Prazo** (`entrega_slides`: `0,0 Não entregou` · `1,0 Com atraso` · `1,5 Atraso leve` · `2,0 No prazo`) e **7. Educação & Respeito às Apresentações dos Colegas** (`respeito_colegas`: `0,0 Desrespeitoso` · `1,0 Parcial` · `1,5 Bom` · `2,0 Exemplar`), ambos na escala `0,0 a 2,0`.
+  - A nota N2 passa a ser calculada proporcionalmente aos critérios preenchidos (`calcularNotaBancaProporcional`: `soma / (preenchidos × 2) × 10`), preservando integralmente as notas já lançadas em 03/12 (`#2, #6, #7, #8, #9`, que permanecem válidas com 5/7 critérios e recalculam automaticamente ao preencher os 2 novos itens).
+
+- **04/12/2026 (Encerramento de demandas em texto livre + proteção de demandas gerais `*`)** — Melhoria em `2026-2/pi2-live.js?v=4.5` (sem alteração no `Code.gs`):
+  - `concluirDemanda()` substituiu o `prompt()` por modal próprio com `<textarea>` de observação em texto livre (até 300 chars, opcional) e envia `evidencia: ''` + `texto: obs`, aproveitando o fallback `seguro_(body.texto, 300)` já existente no `Code.gs` sem exigir URL `https://`.
+  - Cards de demandas concluídas (aba `5. Demandas` e modal do projeto) passam a exibir quem encerrou, a data e a observação registrada (como link clicável quando for URL segura, ou texto escapado).
+  - Demandas gerais (`projeto: "*"`) agora só podem ser encerradas por docentes (tanto no botão `Concluir` quanto no seletor de demanda vinculada em `Registrar avanço`), evitando que um aluno encerre uma demanda para a turma inteira.
+
 - **04/12/2026 (Bateria de testes automatizados em 4 níveis + CI headless)** — Após regressão no commit `90e722e` (remoção acidental de linhas em `openModal`, já corrigida em `6aeaaf0`), foi instituída uma bateria de verificação escalonada por profundidade da mudança:
   - `scripts/verify_dashboard.js` (zero dependências, Node 12+/20+): cobre **N1** (sintaxe JS/HTML/CSS, handlers inline, invariantes do `AGENTS.md`, assets locais, paridade `//<linhasParaProjetos>`, privacidade), **N2** (contrato `projectsData` e testes unitários de funções puras), **N3** (E2E real em Chrome `--headless=new` via CDP nativo, sem abrir janela) e **N4** (`GET /exec` + auditoria de privacidade).
   - `.github/workflows/verify-dashboard.yml`: executa automaticamente **N1 + N2 + N3 (Chrome headless)** no GitHub Actions a cada `push` ou `pull_request` em `main`.
