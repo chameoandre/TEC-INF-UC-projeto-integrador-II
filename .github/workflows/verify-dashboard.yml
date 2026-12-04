@@ -1,0 +1,34 @@
+name: Verificação Automática do Dashboard PI-II
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - '2026-2/**'
+      - 'apps-script/Code.gs'
+      - 'scripts/**'
+      - '.github/workflows/verify-dashboard.yml'
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verificar-dashboard:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout do Repositório
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Nível 1 + Nível 2 (Sintaxe, HTML/CSS, Invariantes e Contrato de Dados)
+        run: node scripts/verify_dashboard.js --nivel=2
+
+      - name: Nível 3 (Smoke Test E2E em Chrome Headless)
+        run: node scripts/verify_dashboard.js --apenas=n3

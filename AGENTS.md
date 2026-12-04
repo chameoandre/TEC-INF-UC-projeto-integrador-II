@@ -214,20 +214,32 @@ no GitHub **não** atualiza o backend.
     - É terminantemente proibido remover, omitir ou desvincular o painel de notas em futuras refatorações de `2026-2/index.html`, `2026-2/pi2-live.js` ou scripts de automação.
     - As chamadas `renderNotasTab()`, `filtrarTabelaNotas()` e a exportação em `window.PI2` devem ser preservadas em todos os ciclos de renderização e sincronização.
 
-## Como testar
+## Como testar (Bateria Obrigatória por Profundidade da Mudança)
 
-- Página: `python3 -m http.server 8000` dentro de `2026-2/` e abrir `http://localhost:8000`.
-  O login só funciona em localhost se essa origem estiver autorizada no cliente OAuth.
-- Sincronização: `python scripts/sync_sheet.py` na raiz; conferir o `git diff` de `2026-2/index.html`.
-- Backend: abrir a URL `/exec` no navegador; a resposta deve começar com `{"ok":true`.
-- Antes de publicar mudança visual, conferir em largura de celular (~390 px), nos temas claro e
-  escuro. Os alunos registram pelo telefone.
+**Regra para qualquer pessoa ou assistente de IA:** nenhum commit ou `push` em `2026-2/`, `apps-script/Code.gs` ou `scripts/` deve ser feito sem rodar o nível mínimo correspondente no script zero-dependências `scripts/verify_dashboard.js` (compatível com Node 12+ local e Node 20+ no CI). Todos os níveis automatizados rodam **100% em segundo plano (headless)**, sem abrir janelas na tela.
+
+| Profundidade da mudança | Nível mínimo obrigatório | Comando | O que valida |
+| --- | :---: | --- | --- |
+| Texto, datas, links, CSS ou pequenos ajustes em `index.html` | **N1** | `node scripts/verify_dashboard.js --nivel=1` | Sintaxe JS (`index.html` inline, 5 `pi2-*.js`, `Code.gs`), balanço de tags HTML e chaves CSS, sintaxe de todos os `onclick`/`onchange`, invariantes do `AGENTS.md` (`#pi2-auth`, `#tab-notas`, scripts, abas), assets locais no disco, paridade `//<linhasParaProjetos>` e ausência de e-mails de alunos/segredos. |
+| Alterações em `pi2-*.js`, cálculos de notas, parsers ou `sync_sheet.py` | **N2** | `node scripts/verify_dashboard.js --nivel=2` | Tudo do **N1** + contrato de `projectsData` (11 projetos + `#11` domiciliar), testes unitários de `esc()`, `urlSegura()`, `parseCotb()`, `linhasParaProjetos()`, 5 critérios da banca e `py_compile` de `scripts/sync_sheet.py`. |
+| Mudanças de layout, novas abas/modais, fluxos de UI ou refatorações amplas em `index.html`/`pi2-*.js` | **N3** | `node scripts/verify_dashboard.js --nivel=3` | Tudo do **N1+N2** + smoke test E2E em **Chrome headless** (`--headless=new` via CDP nativo): zero `pageerror`/`console.error`, renderização dos 11 cards em `#projectsContainer`, clique/abertura das abas principais, links clicáveis, `openModal(1)`/`closeModal()`, tema claro/escuro e viewport mobile (`390px`). Também roda automaticamente no GitHub Actions (`.github/workflows/verify-dashboard.yml`) em todo `push`/`PR`. |
+| Alteração e republicação do `apps-script/Code.gs` | **N4** | `node scripts/verify_dashboard.js --nivel=4` | Tudo do **N1+N2** + consulta `GET` ao endpoint `/exec` validando HTTP 200, `{"ok":true}`, lista de projetos e **zero vazamento de e-mails** na resposta pública. Após republicar nova versão no Apps Script, validar manualmente 1 fluxo autenticado com login Google. |
+
+### Testes manuais complementares
+- Página local: `python3 -m http.server 8000` dentro de `2026-2/` e abrir `http://localhost:8000` (login OAuth só funciona em origens autorizadas).
+- Sincronização: `python3 scripts/sync_sheet.py` na raiz; conferir `git diff` de `2026-2/index.html` e rodar `--nivel=2`.
+- Em mudanças visuais relevantes, conferir também visualmente em largura de celular (~390 px), nos temas claro e escuro.
 
 ## Git
 
 - A Action faz commits em `main` duas vezes por dia. **Sempre `git pull --rebase` antes do push.**
 - A pasta fica dentro do Google Drive. Arquivos `Icon` e `.DS_Store` são lixo do macOS e estão no `.gitignore`.
 - Mensagens de commit em português, no padrão `tipo(escopo): descrição` (`feat`, `fix`, `chore`, `docs`).
+
+- **04/12/2026 (Bateria de testes automatizados em 4 níveis + CI headless)** — Após regressão no commit `90e722e` (remoção acidental de linhas em `openModal`, já corrigida em `6aeaaf0`), foi instituída uma bateria de verificação escalonada por profundidade da mudança:
+  - `scripts/verify_dashboard.js` (zero dependências, Node 12+/20+): cobre **N1** (sintaxe JS/HTML/CSS, handlers inline, invariantes do `AGENTS.md`, assets locais, paridade `//<linhasParaProjetos>`, privacidade), **N2** (contrato `projectsData` e testes unitários de funções puras), **N3** (E2E real em Chrome `--headless=new` via CDP nativo, sem abrir janela) e **N4** (`GET /exec` + auditoria de privacidade).
+  - `.github/workflows/verify-dashboard.yml`: executa automaticamente **N1 + N2 + N3 (Chrome headless)** no GitHub Actions a cada `push` ou `pull_request` em `main`.
+  - Seção `## Como testar` no `AGENTS.md` atualizada como regra obrigatória pré-commit para pessoas e assistentes de IA.
 
 - **03/12/2026 (Guia visual do JEMS + prazo oficial 12/12/2026 na aba COTB)** — Atualização da aba `9. COTB 2027` e das referências de prazo em `2026-2/index.html` com base na página oficial do evento no JEMS (`https://jems3.sbc.org.br/cotb2027`), adicionando a captura de tela clicável `2026-2/jems-cotb-2027-submissao.jpg` (sem dados pessoais):
   - **Prazo oficial atualizado**: `12/12/2026` (*Registration & Upload deadline* para `Artigo Completo` e `Resumo Estendido`), substituindo o antigo `15/11/2026` no cabeçalho, Central Pedagógica, Timeline, Eventos e aba COTB.
