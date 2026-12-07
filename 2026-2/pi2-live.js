@@ -356,6 +356,38 @@ function linhasParaProjetos(linhas) {
     if (PI2._modalProjeto) complementarModalProjeto(PI2._modalProjeto);
   }
 
+  function filtrarAvaliacoesPorPermissao(lista) {
+    if (!Array.isArray(lista) || !lista.length) return [];
+    var u = PI2.usuario;
+    if (!u || u.status !== 'ativo') return [];
+    if (ehDocente()) return lista.slice();
+    var meus = Array.isArray(u.projetos) ? u.projetos.map(Number) : [];
+    if (!meus.length) return [];
+    return lista.filter(function (a) { return meus.indexOf(Number(a.projeto)) >= 0; });
+  }
+
+  function carregarAvaliacoes(silencioso) {
+    if (!CFG.apiUrl || !tokenValido()) {
+      PI2.avaliacoes = [];
+      PI2._avaliacoesAuthCarregadas = false;
+      return Promise.resolve();
+    }
+    return api('listarAvaliacoes').then(function (d) {
+      if (Array.isArray(d.avaliacoes)) {
+        PI2.avaliacoes = filtrarAvaliacoesPorPermissao(d.avaliacoes);
+        PI2._avaliacoesAuthCarregadas = true;
+        redesenhar();
+      }
+    }).catch(function (e) {
+      // Compatibilidade transitória caso o Apps Script ainda não tenha sido republicado com listarAvaliacoes
+      var msg = String(e && e.message || '');
+      if (msg.indexOf('desconhecida') >= 0) {
+        return carregarDaApi().then(function () { redesenhar(); }).catch(function () {});
+      }
+      if (!silencioso) console.warn('[PI2] Falha ao carregar avaliações autenticadas:', e);
+    });
+  }
+
   function carregar(silencioso) {
     var p = CFG.apiUrl ? carregarDaApi().catch(function (e) {
       console.warn('[PI2] API indisponível, usando a planilha pública:', e);
@@ -363,6 +395,12 @@ function linhasParaProjetos(linhas) {
     }) : carregarDoCsv();
     return p.then(function () {
       PI2.atualizadoEm = new Date();
+      if (CFG.apiUrl && tokenValido()) {
+        return carregarAvaliacoes(true).then(function () {
+          redesenhar();
+          if (!silencioso) aviso('Dados atualizados (' + PI2.fonte + ').');
+        });
+      }
       redesenhar();
       if (!silencioso) aviso('Dados atualizados (' + PI2.fonte + ').');
     }).catch(function (e) {
@@ -381,7 +419,11 @@ function linhasParaProjetos(linhas) {
       aplicarProjetos(d.projetos || []);
       PI2.registros = d.registros || [];
       PI2.links = d.links || [];
-      PI2.avaliacoes = d.avaliacoes || [];
+      if (!tokenValido()) {
+        PI2.avaliacoes = [];
+      } else if (!PI2._avaliacoesAuthCarregadas && Array.isArray(d.avaliacoes) && d.avaliacoes.length > 0) {
+        PI2.avaliacoes = filtrarAvaliacoesPorPermissao(d.avaliacoes);
+      }
       PI2.demandas = d.demandas || [];
       if (Array.isArray(d.recados) && (!tokenValido() || !PI2._recadosAuthCarregados)) {
         PI2.recados = d.recados.map(normalizarRecado).filter(Boolean);
@@ -533,6 +575,12 @@ function linhasParaProjetos(linhas) {
         PI2.usuario = d.usuario;
         guardarSessao(jwt, d.usuario);
       }
+      if (Array.isArray(d.avaliacoes)) {
+        PI2.avaliacoes = filtrarAvaliacoesPorPermissao(d.avaliacoes);
+        PI2._avaliacoesAuthCarregadas = true;
+      } else {
+        carregarAvaliacoes(true);
+      }
       desenharAuth(); redesenhar();
       if (typeof carregarRecados === 'function') carregarRecados(true);
       var u = PI2.usuario;
@@ -557,6 +605,8 @@ function linhasParaProjetos(linhas) {
   function sair(silencioso) {
     if (PI2._timerRenovacao) { clearTimeout(PI2._timerRenovacao); PI2._timerRenovacao = null; }
     PI2.token = null; PI2.perfil = null; PI2.usuario = null;
+    PI2.avaliacoes = [];
+    PI2._avaliacoesAuthCarregadas = false;
     PI2._recadosAuthCarregados = false;
     if (Array.isArray(PI2.recados)) {
       PI2.recados = PI2.recados.filter(function (r) { return !r.tipoDestinatario || r.tipoDestinatario === 'geral'; })
@@ -1322,10 +1372,14 @@ function linhasParaProjetos(linhas) {
       });
 
       if (objSec) {
-        var aval = (PI2.avaliacoes || []).find(function (a) { return Number(a.projeto) === Number(id) && (a.tipo === 'objetivos' || !a.tipo); });
+        var podeVerAval = ehDocente() || podeEditar(id);
+        var aval = podeVerAval
+          ? (PI2.avaliacoes || []).find(function (a) { return Number(a.projeto) === Number(id) && (a.tipo === 'objetivos' || !a.tipo); })
+          : null;
         var crit = (aval && aval.criterios) ? aval.criterios : {};
 
         function statusBadge(st) {
+          if (!podeVerAval) return '';
           if (st === 'conforme') return '<span class="status-tag tag-ok" style="font-size:0.68rem;padding:0.15rem 0.4rem;"><i class="fa-solid fa-check"></i> Conforme</span>';
           if (st === 'ajustar') return '<span class="status-tag tag-ajuste" style="font-size:0.68rem;padding:0.15rem 0.4rem;"><i class="fa-solid fa-triangle-exclamation"></i> Requer Ajustes</span>';
           return '<span class="status-tag tag-pendente" style="font-size:0.68rem;padding:0.15rem 0.4rem;">⏳ A Avaliar</span>';
@@ -4343,7 +4397,7 @@ function linhasParaProjetos(linhas) {
         </div>
 
         <div class="pi2-form-group" style="margin-bottom: 0.85rem;">
-          <label style="display:block;font-size:0.82rem;font-weight:700;color:var(--text-muted);margin-bottom:0.35rem;">Link de Apoio (opcional — Google Forms, GitHub, Drive, Overleaf `/read/`…)</label>
+          <label style="display:block;font-size:0.82rem;font-weight:700;color:var(--text-muted);margin-bottom:0.35rem;">Link de Apoio (opcional — Google Forms, GitHub, Drive, Overleaf <code>/read/</code>…)</label>
           <input type="url" id="recado-link" placeholder="https://forms.gle/..." style="width:100%;padding:0.55rem;border-radius:8px;border:1px solid var(--border-color);background:var(--input-bg);color:var(--text-main);">
         </div>
 
@@ -4509,6 +4563,7 @@ function linhasParaProjetos(linhas) {
     projetoBruto: projetoBruto, registrosDo: registrosDo, pendente: pendente, parseCotb: parseCotb,
     parseObjetivos: parseObjetivos, valorAtual: valorAtual, podeEditar: podeEditar, reescapar: reescapar, redesenhar: redesenhar,
     abrirSolicitacao: abrirSolicitacao, carregar: carregar, vagaApresentacaoProjeto: vagaApresentacaoProjeto,
+    carregarAvaliacoes: carregarAvaliacoes,
     renderNotasTab: renderNotasTab, abrirModalAvaliarObjetivos: abrirModalAvaliarObjetivos,
     filtrarTabelaNotas: filtrarTabelaNotas, filtrarNotasPorStatus: filtrarNotasPorStatus,
     abrirLogin: abrirLogin, renderDemandasTab: renderDemandasTab, abrirModalCriarDemanda: abrirModalCriarDemanda,
@@ -4619,6 +4674,12 @@ function linhasParaProjetos(linhas) {
         if (d.usuario) {
           PI2.usuario = d.usuario;
           guardarSessao(PI2.token, d.usuario);
+          if (Array.isArray(d.avaliacoes)) {
+            PI2.avaliacoes = filtrarAvaliacoesPorPermissao(d.avaliacoes);
+            PI2._avaliacoesAuthCarregadas = true;
+          } else {
+            carregarAvaliacoes(true);
+          }
           desenharAuth();
           redesenhar();
           carregarRecados(true);

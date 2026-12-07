@@ -149,7 +149,8 @@ function doPost(e) {
     var req = JSON.parse((e.postData && e.postData.contents) || '{}');
     var usuario = autenticar_(req.idToken);
     var acoes = {
-      whoami: function () { return {}; },
+      whoami: function (usuario) { return { avaliacoes: lerAvaliacoesUsuario_(usuario) }; },
+      listarAvaliacoes: function (usuario) { return { avaliacoes: lerAvaliacoesUsuario_(usuario) }; },
       solicitarAcesso: solicitarAcesso_,
       registrar: registrar_,
       atualizarFicha: atualizarFicha_,
@@ -468,7 +469,7 @@ function dadosPublicos_() {
     projetos: lidos.projetos,
     registros: registros,
     links: controleId_() ? linksPublicos_() : [],
-    avaliacoes: lerAvaliacoesPublicas_(),
+    avaliacoes: [], // Notas e avaliações são privadas: servidas apenas via POST autenticado (whoami / listarAvaliacoes)
     demandas: controleId_() ? lerDemandasPublicas_() : [],
     recados: controleId_() ? recadosPublicos_() : [],
     apresentacoes: controleId_() ? quadroApresentacoes_() : null,
@@ -847,7 +848,11 @@ function salvarAvaliacao_(usuario, body) {
   return { ok: true, id: id, projeto: projId, tipo: tipo, nota: nota, status: status };
 }
 
-function lerAvaliacoesPublicas_() {
+function lerAvaliacoesUsuario_(usuario) {
+  if (!usuario || usuario.status !== 'ativo') return [];
+  var isDoc = usuario.papel === 'docente';
+  var meusProjetos = Array.isArray(usuario.projetos) ? usuario.projetos.map(Number) : [];
+  if (!isDoc && !meusProjetos.length) return [];
   if (!controleId_()) return [];
   var ss = controle_();
   var aba = ss.getSheetByName('avaliacoes');
@@ -856,6 +861,9 @@ function lerAvaliacoesPublicas_() {
   var dados = aba.getDataRange().getValues();
   var list = [];
   for (var i = 1; i < dados.length; i++) {
+    var projNum = Number(dados[i][2]);
+    if (!isDoc && meusProjetos.indexOf(projNum) < 0) continue;
+
     var rawCriterios = String(dados[i][6] || '{}');
     var criteriosObj = {};
     try {
@@ -867,7 +875,7 @@ function lerAvaliacoesPublicas_() {
     list.push({
       id: String(dados[i][0]),
       atualizadoEm: String(dados[i][1]),
-      projeto: Number(dados[i][2]),
+      projeto: projNum,
       tipo: String(dados[i][3]),
       nota: String(dados[i][4]),
       status: String(dados[i][5]),

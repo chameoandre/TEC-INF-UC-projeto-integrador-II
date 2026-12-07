@@ -281,6 +281,11 @@ function rodarNivel1() {
     'Bloco //<linhasParaProjetos> idêntico entre pi2-live.js e apps-script/Code.gs',
     'DIVERGÊNCIA no bloco //<linhasParaProjetos> entre 2026-2/pi2-live.js e apps-script/Code.gs!'
   );
+  assert(
+    !/lerAvaliacoesPublicas_/.test(codeGs) && /lerAvaliacoesUsuario_/.test(codeGs),
+    'Backend Code.gs não expõe avaliações no GET público (usa lerAvaliacoesUsuario_ via POST)',
+    'Code.gs ainda contém lerAvaliacoesPublicas_ ou não usa lerAvaliacoesUsuario_!'
+  );
 
   // 1.11 Privacidade & segurança: zero e-mails de alunos ou segredos em arquivos públicos
   const arquivosPublicos = ['2026-2/index.html'].concat(JS_EXTERNOS);
@@ -767,6 +772,19 @@ async function rodarNivel3() {
       'Falha ao abrir abas: ' + falhasAbas.join(', ')
     );
 
+    // 3.3b Verificar privacidade da aba 4. Notas sem login (sem tabela da turma; exibe bloqueio privado)
+    const notasPriv = await evalJs(`(function(){
+      switchTab('notas');
+      var temBloqueio = !!document.getElementById('pi2-notas-privado');
+      var temTabela = !!document.getElementById('pi2-tabela-notas');
+      return { temBloqueio: temBloqueio, temTabela: temTabela };
+    })()`);
+    assert(
+      notasPriv.temBloqueio && !notasPriv.temTabela,
+      'Privacidade da aba Notas OK: sem login exibe bloqueio privado e oculta tabela da turma',
+      'FALHA DE PRIVACIDADE na aba Notas sem login: ' + JSON.stringify(notasPriv)
+    );
+
     // 3.4 Verificar links clicáveis na aba COTB 2027 e imagem do JEMS carregada
     const cotbCheck = await evalJs(`(function(){
       switchTab('cotb-2027');
@@ -807,6 +825,33 @@ async function rodarNivel3() {
       modalCheck.aberto && modalCheck.temConteudo && modalCheck.fechado,
       'Modal de projeto openModal(1) abre com conteúdo completo e fecha corretamente',
       'Falha no fluxo de modal: ' + JSON.stringify(modalCheck)
+    );
+
+    // 3.5b Verificar abertura do modal de Recado (docente e estudante) clicando no botão Recado do card
+    const recadoCheck = await evalJs(`(function(){
+      var prevUser = PI2.usuario;
+      PI2.usuario = { email: 'chameoandre@gmail.com', nome: 'Docente Teste', papel: 'docente', status: 'ativo', projetos: ['*'] };
+      renderProjects();
+      var btnDoc = document.querySelector('#project-card-1 [data-pi2-recado]');
+      if (btnDoc) btnDoc.click();
+      var docOk = !!(document.getElementById('pi2Modal') && document.getElementById('pi2Modal').classList.contains('open') && document.getElementById('form-pi2-recado') && document.getElementById('recado-projeto-alvo').value === '1');
+      PI2.fecharModal();
+
+      PI2.usuario = { email: 'teste@aluno.ifsc.edu.br', nome: 'Aluno Teste', papel: 'aluno', status: 'ativo', projetos: [1] };
+      renderProjects();
+      var btnAlu = document.querySelector('#project-card-1 [data-pi2-recado]');
+      if (btnAlu) btnAlu.click();
+      var aluOk = !!(document.getElementById('pi2Modal') && document.getElementById('pi2Modal').classList.contains('open') && document.getElementById('form-pi2-recado'));
+      PI2.fecharModal();
+
+      PI2.usuario = prevUser;
+      renderProjects();
+      return { docOk: docOk, aluOk: aluOk };
+    })()`);
+    assert(
+      recadoCheck.docOk && recadoCheck.aluOk,
+      'Botão Recado nos cards abre modal #form-pi2-recado corretamente (docente com grupo pré-selecionado e estudante)',
+      'Falha ao abrir modal de Recado: ' + JSON.stringify(recadoCheck)
     );
 
     // 3.6 Verificar mobile (390px) e alternância de tema claro/escuro sem erros
@@ -875,6 +920,11 @@ async function rodarNivel4() {
     const json = JSON.parse(resp.body);
     assert(json && json.ok === true, 'Payload JSON com {"ok":true}', 'Payload inesperado: ' + resp.body.slice(0, 120));
     assert(Array.isArray(json.projetos) && json.projetos.length >= 10, 'GET /exec retornou ' + (json.projetos ? json.projetos.length : 0) + ' projetos', 'GET /exec sem lista de projetos válida');
+    assert(
+      !Array.isArray(json.avaliacoes) || json.avaliacoes.length === 0,
+      'Privacidade GET /exec OK: nenhuma nota/avaliação exposta no endpoint público',
+      'VAZAMENTO no GET público /exec: ' + (json.avaliacoes && json.avaliacoes.length) + ' avaliações expostas (republique apps-script/Code.gs!)'
+    );
 
     // Privacidade: nenhum e-mail na resposta pública do GET
     const emailsEncontrados = (resp.body.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g) || [])

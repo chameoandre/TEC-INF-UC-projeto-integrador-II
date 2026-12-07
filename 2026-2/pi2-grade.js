@@ -1116,9 +1116,10 @@
 
     var avaliacoes = PI2.avaliacoes || [];
     var isDocente = i.ehDocente && i.ehDocente();
-    var meuProjetoId = (PI2.usuario && PI2.usuario.projetos && Array.isArray(PI2.usuario.projetos))
-      ? (PI2.usuario.projetos[0] !== '*' ? Number(PI2.usuario.projetos[0]) : null)
-      : null;
+    var usuarioAtivo = !!(PI2.usuario && PI2.usuario.status === 'ativo');
+    var meusProjetosIds = (usuarioAtivo && Array.isArray(PI2.usuario.projetos))
+      ? PI2.usuario.projetos.filter(function (x) { return x !== '*' && !isNaN(Number(x)); }).map(Number)
+      : [];
     var w = pesosAtuais();
 
     var totalProjetos = projetos.length;
@@ -1168,7 +1169,9 @@
     });
 
     var mediaTurma = countFinais > 0 ? fmtNota(somaFinais / countFinais) : '—';
-    var meu = meuProjetoId ? projsComAval.find(function (item) { return Number(item.projeto.id) === meuProjetoId; }) : null;
+    var meusItens = (!isDocente && meusProjetosIds.length)
+      ? projsComAval.filter(function (item) { return meusProjetosIds.indexOf(Number(item.projeto.id)) >= 0; })
+      : [];
 
     function badgeNotaMini(n, sub) {
       if (n === null) return '<div style="font-size:0.75rem;color:var(--text-dim);">' + (sub || '—') + '</div>';
@@ -1250,57 +1253,87 @@
           '</div>' +
         '</details>' +
 
-        // CARD DE DESTAQUE DO ESTUDANTE LOGADO (BOLETIM EM 5 BLOCOS + AÇÕES)
-        (meu && !isDocente ? (function () {
-          var c = meu.calc;
-          var meuIndiv = ehIndividualProj(meu.bruto);
-          var classeFinalMeu = c.final === null ? '' : (c.parcial ? '' : (c.final >= 7 ? 'excelente' : 'ajuste'));
-          return '<div class="pi2-aluno-destaque" style="margin-bottom:1.25rem;">' +
-            '<div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:1rem;margin-bottom:1rem;">' +
-              '<div>' +
-                '<span class="proj-id-badge" style="background:rgba(37,99,235,0.15);color:var(--accent-blue);font-weight:700;"><i class="fa-solid fa-star"></i> ' + (meuIndiv ? 'SEU PROJETO INDIVIDUAL' : 'SUA EQUIPE') + ' — PROJETO #' + dd(meu.projeto.id) + '</span>' +
-                '<h3 style="font-size:1.2rem;font-weight:700;color:var(--text-main);margin:0.35rem 0 0.15rem 0;">' + esc(meu.projeto.title) + '</h3>' +
-                '<span style="font-size:0.8rem;color:var(--text-muted);"><i class="fa-solid ' + (meuIndiv ? 'fa-user' : 'fa-users') + '" style="color:var(--accent-blue);"></i> ' + esc(meu.projeto.team) + '</span>' +
+        // CARD DE DESTAQUE DO ESTUDANTE LOGADO (BOLETIM EXCLUSIVO DO(S) PROJETO(S) DO ESTUDANTE)
+        (!isDocente && meusItens.length > 0 ? (
+          meusItens.map(function (meu) {
+            var c = meu.calc;
+            var meuIndiv = ehIndividualProj(meu.bruto);
+            var classeFinalMeu = c.final === null ? '' : (c.parcial ? '' : (c.final >= 7 ? 'excelente' : 'ajuste'));
+            return '<div class="pi2-aluno-destaque" style="margin-bottom:1.25rem;">' +
+              '<div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:1rem;margin-bottom:1rem;">' +
+                '<div>' +
+                  '<span class="proj-id-badge" style="background:rgba(37,99,235,0.15);color:var(--accent-blue);font-weight:700;"><i class="fa-solid fa-star"></i> ' + (meuIndiv ? 'SEU PROJETO INDIVIDUAL' : 'SUA EQUIPE') + ' — PROJETO #' + dd(meu.projeto.id) + '</span>' +
+                  '<h3 style="font-size:1.2rem;font-weight:700;color:var(--text-main);margin:0.35rem 0 0.15rem 0;">' + esc(meu.projeto.title) + '</h3>' +
+                  '<span style="font-size:0.8rem;color:var(--text-muted);"><i class="fa-solid ' + (meuIndiv ? 'fa-user' : 'fa-users') + '" style="color:var(--accent-blue);"></i> ' + esc(meu.projeto.team) + '</span>' +
+                '</div>' +
+                '<div style="display:flex;gap:0.55rem;align-items:center;flex-wrap:wrap;">' +
+                  '<a href="' + JEMS_COTB_URL + '" target="_blank" rel="noopener" class="btn btn-primary" style="background:#2563eb;border-color:#3b82f6;color:#fff;font-size:0.8rem;padding:0.45rem 0.85rem;text-decoration:none;" title="Abrir sistema de submissões JEMS direto no COTB 2027">' +
+                    '<i class="fa-solid fa-cloud-arrow-up"></i> Submeter no JEMS (COTB 2027) <i class="fa-solid fa-arrow-up-right-from-square" style="font-size:0.72rem;"></i>' +
+                  '</a>' +
+                  '<button type="button" class="btn btn-primary" onclick="PI2.abrirModalSubmissaoCotb(' + meu.projeto.id + ')" style="background:var(--ifsc-green);color:#fff;font-size:0.8rem;padding:0.45rem 0.85rem;">' +
+                    '<i class="fa-solid fa-file-circle-check"></i> ' + (meu.cotb.enviado ? 'Ver/Editar Comprovante COTB (#' + esc(meu.cotb.idJems) + ')' : 'Assinalar Submissão COTB (JEMS)') +
+                  '</button>' +
+                  '<button type="button" class="btn btn-outline" onclick="PI2.abrirModalSlidesApresentacao && PI2.abrirModalSlidesApresentacao(' + meu.projeto.id + ')" style="border-color:var(--accent-purple,#a855f7);color:var(--accent-purple,#a855f7);font-size:0.8rem;padding:0.45rem 0.85rem;">' +
+                    '<i class="fa-solid fa-display"></i> ' + (meu.vagaApr && meu.vagaApr.slides ? 'Trocar Slides da Banca' : 'Enviar Slides da Banca') +
+                  '</button>' +
+                  (paresAberto() ? '<button type="button" class="btn btn-outline" onclick="PI2.abrirModalAvaliarPares(' + meu.projeto.id + ')" style="border-color:var(--accent-cyan);color:var(--accent-cyan);font-size:0.8rem;padding:0.45rem 0.85rem;"><i class="fa-solid ' + (meuIndiv ? 'fa-user-check' : 'fa-user-group') + '"></i> ' + (meuIndiv ? 'Autoavaliação de Participação' : 'Avaliar Colegas do Grupo') + '</button>' : '') +
+                '</div>' +
               '</div>' +
-              '<div style="display:flex;gap:0.55rem;align-items:center;flex-wrap:wrap;">' +
-                '<a href="' + JEMS_COTB_URL + '" target="_blank" rel="noopener" class="btn btn-primary" style="background:#2563eb;border-color:#3b82f6;color:#fff;font-size:0.8rem;padding:0.45rem 0.85rem;text-decoration:none;" title="Abrir sistema de submissões JEMS direto no COTB 2027">' +
-                  '<i class="fa-solid fa-cloud-arrow-up"></i> Submeter no JEMS (COTB 2027) <i class="fa-solid fa-arrow-up-right-from-square" style="font-size:0.72rem;"></i>' +
-                '</a>' +
-                '<button type="button" class="btn btn-primary" onclick="PI2.abrirModalSubmissaoCotb(' + meu.projeto.id + ')" style="background:var(--ifsc-green);color:#fff;font-size:0.8rem;padding:0.45rem 0.85rem;">' +
-                  '<i class="fa-solid fa-file-circle-check"></i> ' + (meu.cotb.enviado ? 'Ver/Editar Comprovante COTB (#' + esc(meu.cotb.idJems) + ')' : 'Assinalar Submissão COTB (JEMS)') +
-                '</button>' +
-                '<button type="button" class="btn btn-outline" onclick="PI2.abrirModalSlidesApresentacao && PI2.abrirModalSlidesApresentacao(' + meu.projeto.id + ')" style="border-color:var(--accent-purple,#a855f7);color:var(--accent-purple,#a855f7);font-size:0.8rem;padding:0.45rem 0.85rem;">' +
-                  '<i class="fa-solid fa-display"></i> ' + (meu.vagaApr && meu.vagaApr.slides ? 'Trocar Slides da Banca' : 'Enviar Slides da Banca') +
-                '</button>' +
-                (paresAberto() ? '<button type="button" class="btn btn-outline" onclick="PI2.abrirModalAvaliarPares(' + meu.projeto.id + ')" style="border-color:var(--accent-cyan);color:var(--accent-cyan);font-size:0.8rem;padding:0.45rem 0.85rem;"><i class="fa-solid ' + (meuIndiv ? 'fa-user-check' : 'fa-user-group') + '"></i> ' + (meuIndiv ? 'Autoavaliação de Participação' : 'Avaliar Colegas do Grupo') + '</button>' : '') +
+
+              (!meu.cotb.enviado ? (
+                '<div style="background:rgba(37,99,235,0.1);border:1px solid rgba(59,130,246,0.35);border-left:4px solid #3b82f6;border-radius:8px;padding:0.6rem 0.85rem;margin-bottom:0.9rem;font-size:0.8rem;color:var(--text-main);line-height:1.45;">' +
+                  '<i class="fa-solid fa-circle-info" style="color:#60a5fa;"></i> <strong>Submissão COTB 2027 (via sistema JEMS):</strong> primeiro envie o artigo em <a href="' + JEMS_COTB_URL + '" target="_blank" rel="noopener" style="color:#60a5fa;font-weight:700;text-decoration:underline;">jems3.sbc.org.br/cotb2027</a> e depois clique em <strong>Assinalar Submissão COTB (JEMS)</strong> acima para informar o Código ID e o comprovante.' +
+                '</div>'
+              ) : '') +
+
+              '<div class="pi2-boletim-grid">' +
+                '<div class="pi2-boletim-card"><div class="pi2-boletim-lbl">N1 · Projeto (' + w.projeto + '%)</div>' + badgeNotaMini(c.notas.projeto, meu.status === 'aprovado' ? 'Conforme' : 'Ajustar') + '</div>' +
+                '<div class="pi2-boletim-card"><div class="pi2-boletim-lbl">N2 · Apresentação (' + w.apresentacao + '%)</div>' + badgeNotaMini(c.notas.apresentacao, meu.vagaApr && meu.vagaApr.tipo !== 'sem_vaga' ? esc(meu.vagaApr.texto) : 'Aguardando') + '</div>' +
+                '<div class="pi2-boletim-card"><div class="pi2-boletim-lbl">N3 · COTB 2027 (' + w.cotb + '%)</div>' + badgeNotaMini(c.notas.cotb, meu.cotb.enviado ? ('ID #' + esc(meu.cotb.idJems)) : 'Pendente') + '</div>' +
+                '<div class="pi2-boletim-card"><div class="pi2-boletim-lbl">N4 · Pontualidade (' + w.pontualidade + '%)</div>' + badgeNotaMini(c.notas.pontualidade, 'Entregas') + '</div>' +
+                '<div class="pi2-boletim-card"><div class="pi2-boletim-lbl">' + (meuIndiv ? 'N5 · Autoaval. (' : 'N5 · Part./Pares (') + w.participacao + '%)</div>' + badgeNotaMini(c.notas.participacao, meuIndiv ? (meu.respPares > 0 ? 'Autoaval. OK' : 'Autoaval.') : (meu.respPares + ' resp.')) + '</div>' +
+                '<div class="pi2-boletim-card destaque" title="Projeção se mantiver o aproveitamento atual: ' + fmtNota(c.projecao) + '"><div class="pi2-boletim-lbl">' + (c.parcial ? 'Acumulado (' + c.pesoUsado + '%)' : 'Nota Final') + '</div>' +
+                  '<div class="pi2-nota-val ' + classeFinalMeu + '" style="font-size:1.45rem;' + (c.parcial ? 'color:var(--accent-blue);' : '') + '">' + fmtNota(c.final) + '</div>' +
+                  (c.parcial ? '<div style="font-size:0.68rem;color:var(--text-muted);margin-top:0.12rem;">de ' + fmtNota(c.maxAvaliado) + ' pts avaliados</div>' : '') +
+                '</div>' +
               '</div>' +
-            '</div>' +
 
-            (!meu.cotb.enviado ? (
-              '<div style="background:rgba(37,99,235,0.1);border:1px solid rgba(59,130,246,0.35);border-left:4px solid #3b82f6;border-radius:8px;padding:0.6rem 0.85rem;margin-bottom:0.9rem;font-size:0.8rem;color:var(--text-main);line-height:1.45;">' +
-                '<i class="fa-solid fa-circle-info" style="color:#60a5fa;"></i> <strong>Submissão COTB 2027 (via sistema JEMS):</strong> primeiro envie o artigo em <a href="' + JEMS_COTB_URL + '" target="_blank" rel="noopener" style="color:#60a5fa;font-weight:700;text-decoration:underline;">jems3.sbc.org.br/cotb2027</a> e depois clique em <strong>Assinalar Submissão COTB (JEMS)</strong> acima para informar o Código ID e o comprovante.' +
-              '</div>'
-            ) : '') +
+              renderCriteriosBancaEstudante(meu.bruto, meu.crit) +
+              (meu.crit.apresentacao_obs ? '<div class="pi2-feedback-box" style="border-left-color:var(--accent-purple,#a855f7);"><strong><i class="fa-solid fa-person-chalkboard"></i> Feedback da Apresentação:</strong> ' + esc(meu.crit.apresentacao_obs) + '</div>' : '') +
+              (meu.crit.cotb_obs ? '<div class="pi2-feedback-box" style="border-left-color:var(--accent-cyan);"><strong><i class="fa-solid fa-file-lines"></i> Feedback Artigo COTB/JEMS:</strong> ' + esc(meu.crit.cotb_obs) + '</div>' : '') +
+              (meu.avaliacao && meu.avaliacao.parecer ? '<div class="pi2-feedback-box" style="border-left-color:var(--accent-blue);"><strong><i class="fa-solid fa-comment-dots"></i> Parecer Geral:</strong> ' + esc(meu.avaliacao.parecer) + '</div>' : '') +
+            '</div>';
+          }).join('') +
+          '<div style="background:var(--chip-bg);border:1px solid var(--border-color);border-radius:8px;padding:0.75rem 1rem;font-size:0.8rem;color:var(--text-muted);display:flex;align-items:center;gap:0.55rem;">' +
+            '<i class="fa-solid fa-lock" style="color:var(--ifsc-green-light);"></i> ' +
+            '<span><strong>Privacidade das notas:</strong> você visualiza exclusivamente as notas, critérios e feedbacks do(s) projeto(s) do(s) qual(is) faz parte.</span>' +
+          '</div>'
+        ) : '') +
 
-            '<div class="pi2-boletim-grid">' +
-              '<div class="pi2-boletim-card"><div class="pi2-boletim-lbl">N1 · Projeto (' + w.projeto + '%)</div>' + badgeNotaMini(c.notas.projeto, meu.status === 'aprovado' ? 'Conforme' : 'Ajustar') + '</div>' +
-              '<div class="pi2-boletim-card"><div class="pi2-boletim-lbl">N2 · Apresentação (' + w.apresentacao + '%)</div>' + badgeNotaMini(c.notas.apresentacao, meu.vagaApr && meu.vagaApr.tipo !== 'sem_vaga' ? esc(meu.vagaApr.texto) : 'Aguardando') + '</div>' +
-              '<div class="pi2-boletim-card"><div class="pi2-boletim-lbl">N3 · COTB 2027 (' + w.cotb + '%)</div>' + badgeNotaMini(c.notas.cotb, meu.cotb.enviado ? ('ID #' + esc(meu.cotb.idJems)) : 'Pendente') + '</div>' +
-              '<div class="pi2-boletim-card"><div class="pi2-boletim-lbl">N4 · Pontualidade (' + w.pontualidade + '%)</div>' + badgeNotaMini(c.notas.pontualidade, 'Entregas') + '</div>' +
-              '<div class="pi2-boletim-card"><div class="pi2-boletim-lbl">' + (meuIndiv ? 'N5 · Autoaval. (' : 'N5 · Part./Pares (') + w.participacao + '%)</div>' + badgeNotaMini(c.notas.participacao, meuIndiv ? (meu.respPares > 0 ? 'Autoaval. OK' : 'Autoaval.') : (meu.respPares + ' resp.')) + '</div>' +
-              '<div class="pi2-boletim-card destaque" title="Projeção se mantiver o aproveitamento atual: ' + fmtNota(c.projecao) + '"><div class="pi2-boletim-lbl">' + (c.parcial ? 'Acumulado (' + c.pesoUsado + '%)' : 'Nota Final') + '</div>' +
-                '<div class="pi2-nota-val ' + classeFinalMeu + '" style="font-size:1.45rem;' + (c.parcial ? 'color:var(--accent-blue);' : '') + '">' + fmtNota(c.final) + '</div>' +
-                (c.parcial ? '<div style="font-size:0.68rem;color:var(--text-muted);margin-top:0.12rem;">de ' + fmtNota(c.maxAvaliado) + ' pts avaliados</div>' : '') +
-              '</div>' +
-            '</div>' +
+        // BLOQUEIO DE PRIVACIDADE PARA VISITANTES SEM LOGIN OU CONTA SEM PROJETO VINCULADO
+        (!isDocente && meusItens.length === 0 ? (
+          '<div id="pi2-notas-privado" style="background:var(--bg-card);border:1px solid var(--border-color);border-left:4px solid var(--accent-amber);border-radius:12px;padding:1.5rem;margin-top:0.5rem;text-align:center;">' +
+            '<div style="font-size:2rem;color:var(--accent-amber);margin-bottom:0.6rem;"><i class="fa-solid fa-user-lock"></i></div>' +
+            '<h3 style="margin:0 0 0.45rem;font-size:1.15rem;color:var(--text-main);">' +
+              (PI2.usuario
+                ? (PI2.usuario.status === 'pendente' ? 'Seu acesso ainda aguarda aprovação docente' : 'Sua conta não está vinculada a um projeto')
+                : 'Acesso privado às notas e avaliações') +
+            '</h3>' +
+            '<p style="margin:0 auto 1rem;max-width:560px;font-size:0.86rem;color:var(--text-muted);line-height:1.55;">' +
+              (PI2.usuario
+                ? (PI2.usuario.status === 'pendente'
+                    ? 'Assim que um docente aprovar seu vínculo ao grupo, o boletim completo da sua equipe aparecerá automaticamente aqui.'
+                    : 'Por privacidade, cada estudante visualiza apenas as notas do próprio grupo. Solicite vínculo ao seu projeto ou fale com os docentes.')
+                : 'Por privacidade, as notas e pareceres são exibidos apenas após autenticação: docentes visualizam toda a turma e cada estudante visualiza exclusivamente o boletim do(s) projeto(s) do(s) qual(is) faz parte.') +
+            '</p>' +
+            (!PI2.usuario
+              ? '<button type="button" class="btn btn-primary" onclick="PI2.interno && PI2.interno.abrirLogin && PI2.interno.abrirLogin(function(){ PI2.renderNotasTab && PI2.renderNotasTab(); })" style="background:var(--ifsc-green);border-color:var(--ifsc-green);font-weight:700;padding:0.55rem 1.2rem;"><i class="fa-solid fa-right-to-bracket"></i> Entrar com Google para ver minhas notas</button>'
+              : '') +
+          '</div>'
+        ) : '') +
 
-            renderCriteriosBancaEstudante(meu.bruto, meu.crit) +
-            (meu.crit.apresentacao_obs ? '<div class="pi2-feedback-box" style="border-left-color:var(--accent-purple,#a855f7);"><strong><i class="fa-solid fa-person-chalkboard"></i> Feedback da Apresentação:</strong> ' + esc(meu.crit.apresentacao_obs) + '</div>' : '') +
-            (meu.crit.cotb_obs ? '<div class="pi2-feedback-box" style="border-left-color:var(--accent-cyan);"><strong><i class="fa-solid fa-file-lines"></i> Feedback Artigo COTB/JEMS:</strong> ' + esc(meu.crit.cotb_obs) + '</div>' : '') +
-            (meu.avaliacao && meu.avaliacao.parecer ? '<div class="pi2-feedback-box" style="border-left-color:var(--accent-blue);"><strong><i class="fa-solid fa-comment-dots"></i> Parecer Geral:</strong> ' + esc(meu.avaliacao.parecer) + '</div>' : '') +
-          '</div>';
-        })() : '') +
-
+        // VISÃO CONSOLIDADA DA TURMA (EXCLUSIVA PARA DOCENTES AUTENTICADOS)
+        (isDocente ? (
         // KPIS CONSOLIDADOS
         '<div class="pi2-notas-kpi-grid">' +
           '<div class="pi2-kpi-card"><span class="pi2-kpi-val">' + totalProjetos + '</span><span class="pi2-kpi-lbl">Equipes na Turma</span></div>' +
@@ -1442,7 +1475,8 @@
               }).join('') +
             '</tbody>' +
           '</table>' +
-        '</div>' +
+        '</div>'
+        ) : '') +
       '</div>';
 
     if (isDocente && BANCA_STATE.ativo) {

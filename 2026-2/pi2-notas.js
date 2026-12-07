@@ -59,7 +59,8 @@
         }
       };
     }
-    el.insertBefore(b, sair);
+    if (sair && sair.parentNode) sair.parentNode.insertBefore(b, sair);
+    else el.appendChild(b);
   });
 
   var buscando = null;
