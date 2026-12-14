@@ -236,6 +236,15 @@ no GitHub **não** atualiza o backend.
 - A pasta fica dentro do Google Drive. Arquivos `Icon` e `.DS_Store` são lixo do macOS e estão no `.gitignore`.
 - Mensagens de commit em português, no padrão `tipo(escopo): descrição` (`feat`, `fix`, `chore`, `docs`).
 
+- **14/12/2026 (Inclusão manual dos links Pitch e Overleaf do Projeto #11 — Joel)** — Inseridos em `2026-2/pi2-live.js?v=4.7` (`FALLBACK_LINKS_PROJETO`), `scripts/sync_sheet.py` (`FALLBACK_LINKS` e `PROJETO_INDIVIDUAL`), `2026-2/index.html` e `apps-script/Code.gs` (`garantirLinhaProjeto11_`):
+  - **Pitch:** `https://youtu.be/xnT7ShkWkms`
+  - **Overleaf:** `https://www.overleaf.com/project/6b17991f6d8719b5abd3f248` (aplicado como fallback enquanto a coluna F da planilha estiver vazia; quando preenchida na planilha, o valor da planilha prevalece automaticamente).
+
+- **10/12/2026 (Suporte ao novo formato de compartilhamento Overleaf `/project/<id>/share#<token>`)** — Atualização em `apps-script/Code.gs`, `2026-2/pi2-live.js?v=4.7`, `scripts/sync_sheet.py` e `scripts/verify_dashboard.js`:
+  - `url_()` em `Code.gs` agora aceita links compartilhados no novo padrão do Overleaf (`https://www.overleaf.com/project/<id>/share#<token>`) além de `…/read/…`, normaliza `http://` para `https://` e mantém bloqueado apenas o link interno privado sem compartilhamento (`…/project/<id>`). **Exige colar o `Code.gs` atualizado no Apps Script e publicar nova versão.**
+  - `linhasParaProjetos()` (mantido idêntico em `pi2-live.js` e `Code.gs`), `statusOverleaf()` e `sync_sheet.py` passaram a classificar tanto `/read/` quanto `/project/<id>/share#...` como `overleafStatus = 'ok'`.
+  - `aoEnviar()` em `pi2-live.js` agora rola automaticamente até `.pi2-erro` quando o servidor devolve erro de validação em formulários longos.
+
 - **07/12/2026 (Correção do modal de Recados + `insertBefore` no cabeçalho)** — Correção em `2026-2/pi2-live.js?v=4.6` e `2026-2/pi2-notas.js?v=3.5`:
   - Removidas crases não escapadas (`` `/read/` ``) dentro da template literal em `abrirModalNovoRecado()`, que causavam `ReferenceError: read is not defined` e impediam a abertura do modal de recado tanto para docentes quanto para estudantes (em todos os pontos de entrada: cards, modal do projeto, aba Mural e barra superior). Substituído por `<code>/read/</code>`.
   - Corrigido `el.insertBefore(b, sair)` em `pi2-notas.js` para `sair.parentNode.insertBefore(b, sair)` (evitando `NotFoundError` ao renderizar botões no cabeçalho autenticado).

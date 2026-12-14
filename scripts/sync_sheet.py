@@ -24,12 +24,12 @@ PROJETO_INDIVIDUAL = {
     "title": "Plano de Atendimento Domiciliar — Artigo Científico Individual",
     "team": "Joel Jorge Teixeira Filho",
     "objective": "Desenvolvimento individual de pesquisa e redação de artigo científico no formato SBC adaptado para atendimento pedagógico domiciliar.",
-    "github": "",
-    "relatorio": "",
-    "overleaf": "",
-    "overleafStatus": "pendente",
+    "github": "https://github.com/Jottinha048/PI2",
+    "relatorio": "https://www.overleaf.com/project/6b17991f6d8719b5abd3f248",
+    "overleaf": "https://www.overleaf.com/project/6b17991f6d8719b5abd3f248",
+    "overleafStatus": "privado",
     "canva": "https://drive.google.com/drive/folders/1mSPjqJ0mF2bXyLc2lwCU3AdrASHG8Vm5",
-    "pitch": "",
+    "pitch": "https://youtu.be/xnT7ShkWkms",
     "relatedWorks": "M1 (Até 15/10): Mapeamento de 4 Trabalhos Relacionados no Google Scholar / SBC Open Lib",
     "techs": ["Atendimento Domiciliar", "Pesquisa Científica", "LaTeX / SBC"],
     "advances": "Dossiê pedagógico estruturado (26/09). Carta de orientações e cronograma de 4 marcos elaborados pelos docentes André e Nauber.",
@@ -53,6 +53,16 @@ DASHBOARDS = {7: "https://chameoandre.github.io/Luisa-s-COTB-Python-Game-notes-P
 
 # Tutoriais técnicos direcionados por projeto.
 TUTORIAIS = {8: "tutoriais/tutorial-dominio-proprio-estacao.pdf"}
+
+# Links incluídos manualmente pelo docente (preenchidos enquanto a planilha estiver vazia nesses campos).
+FALLBACK_LINKS = {
+    11: {
+        "pitch": "https://youtu.be/xnT7ShkWkms",
+        "relatorio": "https://www.overleaf.com/project/6b17991f6d8719b5abd3f248",
+        "overleaf": "https://www.overleaf.com/project/6b17991f6d8719b5abd3f248",
+        "overleafStatus": "privado",
+    }
+}
 
 
 def fetch_csv_data():
@@ -85,10 +95,13 @@ def parse_projects(csv_text):
 
         relatorio, paper1, paper4 = cell(row, 5), cell(row, 17), cell(row, 20)
         overleaf = ""
-        # Prefere o link de leitura (/read/) em qualquer coluna antes de aceitar um link de edição.
-        for pattern in (r'https?://[^\s,"]*overleaf\.com/read/[^\s,"]*', r'https?://[^\s,"]*overleaf\.com[^\s,"]*'):
+        # Prefere link compartilhado (/read/ ou /project/.../share) antes de aceitar outro link do Overleaf.
+        for pattern in (
+            r'https?://[^\s,"]*overleaf\.com/(?:(?:[a-z]{2}/)?read/|project/[^\s,"/]+/share)[^\s,"]*',
+            r'https?://[^\s,"]*overleaf\.com[^\s,"]*',
+        ):
             for candidate in (relatorio, paper4, paper1):
-                m = re.search(pattern, candidate)
+                m = re.search(pattern, candidate, re.IGNORECASE)
                 if m:
                     overleaf = m.group(0)
                     break
@@ -96,12 +109,12 @@ def parse_projects(csv_text):
                 break
         if not overleaf:
             overleaf_status = "pendente"
-        elif "/project/" in overleaf:
-            overleaf_status = "privado"   # link interno: ninguém de fora abre
-        elif "/read/" in overleaf:
+        elif re.search(r"/read/|/share(?:$|[#?/])", overleaf, re.IGNORECASE):
             overleaf_status = "ok"
+        elif "/project/" in overleaf:
+            overleaf_status = "privado"   # link interno sem /share: ninguém de fora abre
         else:
-            overleaf_status = "edicao"    # link de edição: quem abre altera o artigo
+            overleaf_status = "edicao"    # link de edição legado
 
         techs_raw = cell(row, 24)
         techs = [t.strip().rstrip(".") for t in re.split(r"[,;\n]+", techs_raw) if t.strip()]
@@ -136,6 +149,15 @@ def parse_projects(csv_text):
             entry["tutorial"] = TUTORIAIS[proj_id]
         if proj_id == 11:
             entry["isDomiciliar"] = True
+        if proj_id in FALLBACK_LINKS:
+            fb = FALLBACK_LINKS[proj_id]
+            if not entry.get("pitch") and fb.get("pitch"):
+                entry["pitch"] = fb["pitch"]
+            if not entry.get("overleaf") and fb.get("overleaf"):
+                entry["overleaf"] = fb["overleaf"]
+                entry["overleafStatus"] = fb.get("overleafStatus", "privado")
+            if not entry.get("relatorio") and fb.get("relatorio"):
+                entry["relatorio"] = fb["relatorio"]
         projects.append(entry)
 
     if not any(p["id"] == PROJETO_INDIVIDUAL["id"] for p in projects):

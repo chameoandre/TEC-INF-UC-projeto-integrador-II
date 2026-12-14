@@ -388,11 +388,44 @@ function rodarNivel2() {
     const linhaInd = new Array(26).fill('');
     linhaInd[0] = '11';
     linhaInd[1] = 'Plano Individual';
-    const out = ctx.linhasParaProjetos([['ID', 'Projeto'], linhaFake, linhaInd]);
+    linhaInd[5] = 'https://www.overleaf.com/project/6b18a61542ee9720c4de4a59/share#9cab7ed36507270f';
+    const linhaPriv = new Array(26).fill('');
+    linhaPriv[0] = '2';
+    linhaPriv[1] = 'Projeto Privado';
+    linhaPriv[5] = 'https://www.overleaf.com/project/6b18a61542ee9720c4de4a59';
+    const out = ctx.linhasParaProjetos([['ID', 'Projeto'], linhaFake, linhaInd, linhaPriv]);
     assert(
-      out.length === 2 && out[0].overleafStatus === 'ok' && out[0].techs.length === 2 && out[1].isDomiciliar === true,
-      'linhasParaProjetos() mapeia colunas A–Z, detecta Overleaf /read/ e marca #11 domiciliar',
-      'linhasParaProjetos() produziu saída inesperada'
+      out.length === 3 &&
+      out[0].overleafStatus === 'ok' &&
+      out[0].techs.length === 2 &&
+      out[1].isDomiciliar === true &&
+      out[1].overleafStatus === 'ok' &&
+      out[2].overleafStatus === 'privado',
+      'linhasParaProjetos() aceita Overleaf /read/ e /project/.../share#, marca /project/<id> privado e #11 domiciliar',
+      'linhasParaProjetos() produziu saída inesperada: ' + JSON.stringify(out.map(function (x) { return [x.id, x.overleafStatus]; }))
+    );
+  }
+
+  // 2.2b Testar validação url_() do Code.gs para links Overleaf (/read/, /project/.../share# e bloqueio de /project/<id>)
+  const codeGsTxt = readUtf8(CODE_GS);
+  const mTexto = codeGsTxt.match(/function texto_\([\s\S]*?\n\}/);
+  const mUrlGs = codeGsTxt.match(/function url_\([\s\S]*?\n\}/);
+  assert(!!(mTexto && mUrlGs), 'Funções texto_() e url_() localizadas em apps-script/Code.gs', 'texto_() ou url_() ausente em Code.gs');
+  if (mTexto && mUrlGs) {
+    const ctxGs = vm.createContext({});
+    vm.runInContext(mTexto[0] + '\n' + mUrlGs[0], ctxGs);
+    const shareOk = ctxGs.url_('https://www.overleaf.com/project/6b18a61542ee9720c4de4a59/share#9cab7ed36507270f', 'relatorio', true);
+    const readOk = ctxGs.url_('https://pt.overleaf.com/read/abc123xyz', 'relatorio', true);
+    let privBloqueado = false;
+    try {
+      ctxGs.url_('https://www.overleaf.com/project/6b18a61542ee9720c4de4a59', 'relatorio', true);
+    } catch (_) {
+      privBloqueado = true;
+    }
+    assert(
+      shareOk.indexOf('/share#') > 0 && readOk.indexOf('/read/') > 0 && privBloqueado,
+      'Code.gs url_() aceita Overleaf /read/ e /project/.../share# e bloqueia /project/<id> privado',
+      'Code.gs url_() falhou na validação de links Overleaf'
     );
   }
 

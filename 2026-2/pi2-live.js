@@ -123,13 +123,13 @@ function linhasParaProjetos(linhas) {
     var relatorio = c(linha, 5), paper1 = c(linha, 17), paper4 = c(linha, 20);
     var overleaf = '';
     [relatorio, paper4, paper1].some(function (v) {
-      var m = v.match(/https?:\/\/[^\s,"]*overleaf\.com\/read\/[^\s,"]*/);
+      var m = v.match(/https?:\/\/[^\s,"]*overleaf\.com\/(?:(?:[a-z]{2}\/)?read\/|project\/[^\s,"\/]+\/share)[^\s,"]*/i);
       if (m) { overleaf = m[0]; return true; }
       return false;
     });
     if (!overleaf) {
       [relatorio, paper4, paper1].some(function (v) {
-        var m = v.match(/https?:\/\/[^\s,"]*overleaf\.com[^\s,"]*/);
+        var m = v.match(/https?:\/\/[^\s,"]*overleaf\.com[^\s,"]*/i);
         if (m) { overleaf = m[0]; return true; }
         return false;
       });
@@ -145,7 +145,7 @@ function linhasParaProjetos(linhas) {
       github: c(linha, 4),
       relatorio: relatorio,
       overleaf: overleaf,
-      overleafStatus: !overleaf ? 'pendente' : (overleaf.indexOf('/project/') >= 0 ? 'privado' : (overleaf.indexOf('/read/') >= 0 ? 'ok' : 'edicao')),
+      overleafStatus: !overleaf ? 'pendente' : (/\/read\/|\/share(?:$|[#?\/])/i.test(overleaf) ? 'ok' : (overleaf.indexOf('/project/') >= 0 ? 'privado' : 'edicao')),
       canva: pend(c(linha, 6)) ? '' : c(linha, 6),
       pitch: pend(c(linha, 7)) ? '' : c(linha, 7),
       relatedWorks: c(linha, 8) || 'PENDENTE',
@@ -207,6 +207,27 @@ function linhasParaProjetos(linhas) {
     return percorrer(p, '');
   }
 
+  // Links incluídos manualmente pelo docente (preenchidos enquanto a planilha estiver vazia nesses campos).
+  var FALLBACK_LINKS_PROJETO = {
+    11: {
+      pitch: 'https://youtu.be/xnT7ShkWkms',
+      relatorio: 'https://www.overleaf.com/project/6b17991f6d8719b5abd3f248',
+      overleaf: 'https://www.overleaf.com/project/6b17991f6d8719b5abd3f248'
+    }
+  };
+  function aplicarFallbackLinks(lista) {
+    (lista || []).forEach(function (p) {
+      var fb = FALLBACK_LINKS_PROJETO[Number(p.id)];
+      if (!fb) return;
+      if (!p.pitch && fb.pitch) p.pitch = fb.pitch;
+      if (!p.overleaf && fb.overleaf) {
+        p.overleaf = fb.overleaf;
+        p.overleafStatus = statusOverleaf(p.overleaf);
+      }
+      if (!p.relatorio && fb.relatorio) p.relatorio = fb.relatorio;
+    });
+  }
+
   /** Substitui os projetos em uso, preservando o plano individual, que não tem linha na planilha. */
   function aplicarProjetos(novos) {
     var antigos = {};
@@ -219,15 +240,17 @@ function linhasParaProjetos(linhas) {
     });
     // Só o que fica fora da planilha por definição é mantido; projeto removido da planilha some daqui também.
     PI2.bruto.forEach(function (p) { if (!ids[p.id] && p.isDomiciliar) novos.push(p); });
+    aplicarFallbackLinks(novos);
     novos.sort(function (a, b) { return a.id - b.id; });
     PI2.bruto = novos;
     reescapar();
   }
-  /** Situação do link do Overleaf: só o link de leitura (/read/) é seguro para publicar. */
+  /** Situação do link do Overleaf: links de compartilhamento (/read/ ou /share#) são aceitos como públicos. */
   function statusOverleaf(url) {
     if (!url) return 'pendente';
-    if (url.indexOf('/project/') >= 0) return 'privado';   // link interno: ninguém de fora abre
-    return url.indexOf('/read/') >= 0 ? 'ok' : 'edicao';   // sem /read/ é link de edição: quem abre altera o artigo
+    if (/\/read\/|\/share(?:$|[#?\/])/i.test(url)) return 'ok';
+    if (url.indexOf('/project/') >= 0) return 'privado';   // link interno sem /share: ninguém de fora abre
+    return 'edicao';
   }
   // ------------------------------------------------------------------
   // Estrutura de Objetivos: Geral + 4 Degraus Metodológicos + Desdobramentos
@@ -745,7 +768,10 @@ function linhasParaProjetos(linhas) {
       if (erro) erro.textContent = '';
       botao.disabled = true; botao.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Enviando…';
       Promise.resolve().then(function () { return fn(new FormData(form)); }).catch(function (err) {
-        if (erro) erro.textContent = err.message || String(err);
+        if (erro) {
+          erro.textContent = err.message || String(err);
+          if (erro.scrollIntoView) erro.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
       }).then(function () { botao.disabled = false; botao.innerHTML = rotulo; });
     });
   }
@@ -873,7 +899,7 @@ function linhasParaProjetos(linhas) {
 
   var CAMPOS_FICHA = [
     { k: 'github', r: 'Repositório GitHub', t: 'url' },
-    { k: 'relatorio', r: 'Artigo no Overleaf (link de leitura)', t: 'url', d: 'No Overleaf: Share → Turn on link sharing → copie o link “Anyone with this link can view”.' },
+    { k: 'relatorio', r: 'Artigo no Overleaf (link compartilhado)', t: 'url', d: 'No Overleaf: Share → Turn on link sharing → copie o link compartilhado (…/read/… ou …/share#…; prefira somente leitura).' },
     { k: 'canva', r: 'Diagrama da arquitetura (Canva, Miro, Drive…)', t: 'url' },
     { k: 'pitch', r: 'Vídeo do pitch', t: 'url' },
     { k: 'relatedWorks', r: 'Trabalhos relacionados', t: 'area', d: 'Título de cada trabalho com o ano de publicação, um por linha.' },
@@ -1197,7 +1223,7 @@ function linhasParaProjetos(linhas) {
   }
   var LINKS_FIXOS = [
     { k: 'github', r: 'Repositório GitHub' },
-    { k: 'relatorio', r: 'Artigo no Overleaf (link de leitura)', d: 'No Overleaf: Share → copie o link “Anyone with this link can view” (…/read/…).' },
+    { k: 'relatorio', r: 'Artigo no Overleaf (link compartilhado)', d: 'No Overleaf: Share → Turn on link sharing → copie o link compartilhado (…/read/… ou …/share#…; prefira somente leitura).' },
     { k: 'canva', r: 'Diagrama da arquitetura' },
     { k: 'pitch', r: 'Pitch em vídeo' }
   ];
@@ -4625,6 +4651,7 @@ function linhasParaProjetos(linhas) {
 
   // 1) Escapa imediatamente a cópia salva no HTML, antes do primeiro desenho.
   PI2.bruto = JSON.parse(JSON.stringify(projectsData));
+  aplicarFallbackLinks(PI2.bruto);
   reescapar();
 
   // 2) Restaura imediatamente a sessão salva se ainda for válida (evita piscar como desconectado).

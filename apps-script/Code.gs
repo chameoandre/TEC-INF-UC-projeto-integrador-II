@@ -1422,10 +1422,10 @@ function garantirLinhaProjeto11_() {
     'Plano de Atendimento Domiciliar — Artigo Científico Individual',
     'Joel Jorge Teixeira Filho',
     '[OBJETIVO GERAL]\nDesenvolvimento individual de pesquisa e redação de artigo científico no formato SBC adaptado para atendimento pedagógico domiciliar.\n\n[OBJETIVOS ESPECÍFICOS]\n- [D1] Marco M1 (15/10): Tema & 4 Trabalhos Relacionados\n- [D2] Marco M2 (31/10): Introdução & Metodologia de Pesquisa\n- [D3] Marco M3 (20/11): Experimentos/Simulações & Discussão\n- [D4] Marco M4 (05/12): Artigo Completo Finalizado (Formato SBC)',
-    '',
-    '',
+    'https://github.com/Jottinha048/PI2',
+    'https://www.overleaf.com/project/6b17991f6d8719b5abd3f248',
     'https://drive.google.com/drive/folders/1mSPjqJ0mF2bXyLc2lwCU3AdrASHG8Vm5',
-    '',
+    'https://youtu.be/xnT7ShkWkms',
     'M1 (Até 15/10): Mapeamento de 4 Trabalhos Relacionados no Google Scholar / SBC Open Lib',
     'Marco M1 (15/10): Tema & 4 Trabalhos Relacionados',
     'Planejado',
@@ -1537,9 +1537,11 @@ function url_(v, rotulo, aceitaPendente) {
   var s = texto_(v, 500);
   if (!s) return '';
   if (aceitaPendente && s.toUpperCase() === 'PENDENTE') return 'PENDENTE';
+  if (/^http:\/\//i.test(s)) s = 'https://' + s.slice(7);
   if (!/^https:\/\/[^\s<>"']+$/i.test(s)) throw new Error(rotulo + ': informe um endereço completo começando com https://');
-  if (/overleaf\.com\/project\//i.test(s)) throw new Error(rotulo + ': este é o link interno do Overleaf. Use Share → "Turn on link sharing" e cole o link de leitura (…/read/…).');
-  if (/overleaf\.com\//i.test(s) && !/overleaf\.com\/read\//i.test(s)) throw new Error(rotulo + ': este é o link de EDIÇÃO do Overleaf; quem abrir pode alterar o artigo. Em Share, copie o link "Anyone with this link can view" (…/read/…).');
+  if (/overleaf\.com\/project\/[^\/\s#?]+\/?(?:$|[?#])/i.test(s)) {
+    throw new Error(rotulo + ': este é o link interno privado do Overleaf (sem compartilhamento). Clique em Share → "Turn on link sharing" e cole o link compartilhado (…/read/… ou …/share#…).');
+  }
   return s;
 }
 
@@ -2198,13 +2200,13 @@ function linhasParaProjetos(linhas) {
     var relatorio = c(linha, 5), paper1 = c(linha, 17), paper4 = c(linha, 20);
     var overleaf = '';
     [relatorio, paper4, paper1].some(function (v) {
-      var m = v.match(/https?:\/\/[^\s,"]*overleaf\.com\/read\/[^\s,"]*/);
+      var m = v.match(/https?:\/\/[^\s,"]*overleaf\.com\/(?:(?:[a-z]{2}\/)?read\/|project\/[^\s,"\/]+\/share)[^\s,"]*/i);
       if (m) { overleaf = m[0]; return true; }
       return false;
     });
     if (!overleaf) {
       [relatorio, paper4, paper1].some(function (v) {
-        var m = v.match(/https?:\/\/[^\s,"]*overleaf\.com[^\s,"]*/);
+        var m = v.match(/https?:\/\/[^\s,"]*overleaf\.com[^\s,"]*/i);
         if (m) { overleaf = m[0]; return true; }
         return false;
       });
@@ -2220,7 +2222,7 @@ function linhasParaProjetos(linhas) {
       github: c(linha, 4),
       relatorio: relatorio,
       overleaf: overleaf,
-      overleafStatus: !overleaf ? 'pendente' : (overleaf.indexOf('/project/') >= 0 ? 'privado' : (overleaf.indexOf('/read/') >= 0 ? 'ok' : 'edicao')),
+      overleafStatus: !overleaf ? 'pendente' : (/\/read\/|\/share(?:$|[#?\/])/i.test(overleaf) ? 'ok' : (overleaf.indexOf('/project/') >= 0 ? 'privado' : 'edicao')),
       canva: pend(c(linha, 6)) ? '' : c(linha, 6),
       pitch: pend(c(linha, 7)) ? '' : c(linha, 7),
       relatedWorks: c(linha, 8) || 'PENDENTE',
