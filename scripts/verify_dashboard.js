@@ -36,7 +36,8 @@ const JS_EXTERNOS = [
   '2026-2/pi2-live.js',
   '2026-2/pi2-notas.js',
   '2026-2/pi2-grade.js',
-  '2026-2/pi2-apresentacoes.js'
+  '2026-2/pi2-apresentacoes.js',
+  '2026-2/pi2-paraninfo.js'
 ];
 
 // E-mails públicos autorizados (equipe docente no pi2-config.js / footer)
@@ -218,6 +219,7 @@ function rodarNivel1() {
     { rx: /<script\s+src="pi2-notas\.js/, nome: 'Script pi2-notas.js' },
     { rx: /<script\s+src="pi2-grade\.js/, nome: 'Script pi2-grade.js' },
     { rx: /<script\s+src="pi2-apresentacoes\.js/, nome: 'Script pi2-apresentacoes.js' },
+    { rx: /<script\s+src="pi2-paraninfo\.js/, nome: 'Script pi2-paraninfo.js' },
     { rx: /function\s+renderProjects\s*\(/, nome: 'Função global renderProjects()' },
     { rx: /function\s+openModal\s*\(/, nome: 'Função global openModal()' },
     { rx: /function\s+switchTab\s*\(/, nome: 'Função global switchTab()' },

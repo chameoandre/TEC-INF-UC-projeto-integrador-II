@@ -201,7 +201,10 @@ function doPost(e) {
       alternarParesSemestre: alternarParesSemestre_,
       salvarParesGrupo: salvarParesGrupo_,
       meusParesGrupo: meusParesGrupo_,
-      paresPainelDocente: paresPainelDocente_
+      paresPainelDocente: paresPainelDocente_,
+      meuParaninfo: meuParaninfo_,
+      responderParaninfo: responderParaninfo_,
+      paraninfoRespostas: paraninfoRespostas_
     };
     var fn = acoes[req.acao];
     if (!fn) throw new Error('Ação desconhecida.');
@@ -807,6 +810,92 @@ function salvarSlidesApresentacao_(usuario, req) {
     }
     return { apresentacoes: quadroApresentacoes_(), projeto: projeto, slides: slides };
   });
+}
+
+// ============================ QUESTIONÁRIO DO PARANINFO (formatura INF-2024) ============================
+// Respostas íntimas dos estudantes para o discurso de paraninfo e as cartas individuais.
+// Ficam SÓ na aba privada "paraninfo" da planilha de controle. Nunca saem no GET,
+// e só os e-mails de PARANINFO.LEITORES (prof. André) conseguem lê-las; os demais docentes não.
+var PARANINFO = {
+  PRAZO: '2026-12-16T23:59:59-03:00',
+  LEITORES: ['andre.moraes@ifsc.edu.br', 'chameoandre@gmail.com'],
+  MAX_RESPOSTA: 600,
+  PERGUNTAS: ['sonho', 'familia', 'medo', 'futuro', 'pessoa']
+};
+var CAB_PARANINFO = ['email', 'nome_google', 'nome_cadastro', 'projetos', 'status_conta', 'enviado_em', 'atualizado_em',
+  'situacao', 'sonho', 'familia', 'medo', 'futuro', 'pessoa'];
+
+function paraninfoAberto_() { return Date.now() <= new Date(PARANINFO.PRAZO).getTime(); }
+function ehLeitorParaninfo_(usuario) { return PARANINFO.LEITORES.indexOf(String(usuario.email || '').toLowerCase()) >= 0; }
+
+function lerParaninfo_() {
+  return lerAba_(abaNotas_('paraninfo', CAB_PARANINFO)).map(function (l, i) {
+    l.linha = i + 2; l.email = String(l.email || '').toLowerCase().trim(); return l;
+  }).filter(function (l) { return l.email; });
+}
+
+function respostaParaninfoPublica_(l) {
+  var r = { situacao: l.situacao, enviadoEm: l.enviado_em, atualizadoEm: l.atualizado_em };
+  PARANINFO.PERGUNTAS.forEach(function (k) { r[k] = l[k] || ''; });
+  return r;
+}
+
+/** Estudante: devolve a própria resposta (para editar até o prazo). */
+function meuParaninfo_(usuario) {
+  var minha = lerParaninfo_().filter(function (l) { return l.email === usuario.email; })[0];
+  return { paraninfo: { prazo: PARANINFO.PRAZO, aberto: paraninfoAberto_(), resposta: minha ? respostaParaninfoPublica_(minha) : null } };
+}
+
+/** Estudante: grava (ou regrava) as respostas. situacao = 'respondeu' | 'prefere_nao'. */
+function responderParaninfo_(usuario, req) {
+  if (usuario.papel === 'docente') throw new Error('O questionário é só para os estudantes.');
+  if (!paraninfoAberto_()) throw new Error('O questionário foi encerrado em 16/12 às 23h59. Se ainda quiser responder, fale com o prof. André.');
+  limitar_(usuario);
+  var prefereNao = req.situacao === 'prefere_nao';
+  var valores = {};
+  var algum = false;
+  PARANINFO.PERGUNTAS.forEach(function (k) {
+    var v = prefereNao ? '' : texto_(req.respostas && req.respostas[k], PARANINFO.MAX_RESPOSTA);
+    valores[k] = seguro_(v);
+    if (v) algum = true;
+  });
+  if (!prefereNao && !algum) throw new Error('Responda ao menos uma pergunta, ou clique em "Não me sinto à vontade para responder".');
+  var membro = buscarMembro_(usuario.email);
+  return comTrava_(function () {
+    var aba = abaNotas_('paraninfo', CAB_PARANINFO);
+    var atual = lerParaninfo_().filter(function (l) { return l.email === usuario.email; })[0];
+    var agora = new Date().toISOString();
+    var linha = [usuario.email, seguro_(usuario.nome), seguro_(membro ? membro.nome : ''),
+      membro ? membro.projetos.join(',') : '', usuario.status, atual ? atual.enviado_em : agora, agora,
+      prefereNao ? 'prefere_nao' : 'respondeu'];
+    PARANINFO.PERGUNTAS.forEach(function (k) { linha.push(valores[k]); });
+    if (atual) aba.getRange(atual.linha, 1, 1, CAB_PARANINFO.length).setValues([linha]);
+    else aba.appendRow(linha);
+    return meuParaninfo_(usuario);
+  });
+}
+
+/** Só o prof. André: todas as respostas e quem ainda não respondeu. */
+function paraninfoRespostas_(usuario) {
+  if (!ehLeitorParaninfo_(usuario)) throw new Error('As respostas do questionário são reservadas ao prof. André.');
+  var respostas = lerParaninfo_();
+  var respondidos = {};
+  respostas.forEach(function (l) { respondidos[l.email] = true; });
+  var pendentes = lerAba_(controle_().getSheetByName('membros')).filter(function (m) {
+    return String(m.papel).trim() !== 'docente' && String(m.status).trim() === 'ativo' && !respondidos[String(m.email).toLowerCase().trim()];
+  }).map(function (m) { return { nome: m.nome || String(m.email).split('@')[0], projetos: String(m.projetos || '') }; });
+  return {
+    paraninfo: {
+      prazo: PARANINFO.PRAZO, aberto: paraninfoAberto_(),
+      respostas: respostas.map(function (l) {
+        var r = respostaParaninfoPublica_(l);
+        r.email = l.email; r.nome = l.nome_cadastro || l.nome_google; r.nomeGoogle = l.nome_google;
+        r.projetos = l.projetos; r.statusConta = l.status_conta;
+        return r;
+      }),
+      pendentes: pendentes
+    }
+  };
 }
 
 // ============================ AVALIAÇÕES & RUBRICAS (ROTEIRO 1) ============================

@@ -2054,3 +2054,41 @@ body.is-docente .tab-content.docente-only.active,
     justify-content: center;
   }
 }
+
+/* ===== Questionário do paraninfo (pi2-paraninfo.js) ===== */
+.pi2-paraninfo { display: flex; align-items: center; gap: 0.9rem; flex-wrap: wrap; margin: 0 0 1rem; padding: 0.85rem 1rem;
+  border: 1px solid rgba(219, 39, 119, 0.35); border-left: 4px solid #db2777; border-radius: var(--radius-sm, 10px);
+  background: linear-gradient(90deg, rgba(219, 39, 119, 0.10), rgba(219, 39, 119, 0.02)); }
+.pi2-paraninfo.ok { border-color: rgba(22, 163, 74, 0.35); border-left-color: #16a34a; background: linear-gradient(90deg, rgba(22, 163, 74, 0.10), rgba(22, 163, 74, 0.02)); }
+.pi2-paraninfo-icone { font-size: 1.4rem; color: #db2777; }
+.pi2-paraninfo.ok .pi2-paraninfo-icone { color: #16a34a; }
+.pi2-paraninfo-texto { flex: 1 1 260px; display: flex; flex-direction: column; gap: 0.15rem; }
+.pi2-paraninfo-texto strong { color: var(--text-main); font-size: 0.95rem; }
+.pi2-paraninfo-texto span { color: var(--text-muted); font-size: 0.82rem; line-height: 1.4; }
+.pi2-paraninfo-acoes { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+.pi2-paraninfo-intro { font-size: 0.88rem; color: var(--text-muted); line-height: 1.5; margin-bottom: 1rem; }
+.pi2-paraninfo-intro p { margin: 0 0 0.6rem; }
+.pi2-paraninfo-intro ul { list-style: none; padding: 0.6rem 0.8rem; margin: 0 0 0.6rem; background: var(--chip-bg); border: 1px solid var(--chip-border); border-radius: var(--radius-sm, 10px); display: flex; flex-direction: column; gap: 0.35rem; }
+.pi2-paraninfo-intro li i { width: 1.2rem; color: #db2777; }
+.pi2-paraninfo-assina { font-style: italic; text-align: right; }
+.pi2-paraninfo-perg { margin-bottom: 0.8rem; }
+.pi2-paraninfo-num { display: inline-flex; align-items: center; justify-content: center; width: 1.4rem; height: 1.4rem; border-radius: 50%; background: #db2777; color: #fff; font-size: 0.75rem; margin-right: 0.25rem; }
+.pi2-paraninfo-cont { align-self: flex-end; }
+.pi2-paraninfo-botoes { justify-content: space-between; flex-wrap: wrap; gap: 0.5rem; }
+.pi2-paraninfo-kpis { display: flex; gap: 0.8rem; flex-wrap: wrap; margin-bottom: 0.9rem; }
+.pi2-paraninfo-kpis div { flex: 1 1 140px; padding: 0.6rem 0.8rem; border: 1px solid var(--chip-border); border-radius: var(--radius-sm, 10px); background: var(--chip-bg); display: flex; flex-direction: column; }
+.pi2-paraninfo-kpis b { font-size: 1.4rem; color: var(--text-main); }
+.pi2-paraninfo-kpis span { font-size: 0.78rem; color: var(--text-muted); }
+.pi2-paraninfo-ferramentas { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.9rem; }
+.pi2-paraninfo-ferramentas input { flex: 1 1 220px; padding: 0.45rem 0.7rem; border: 1px solid var(--border-color); border-radius: 8px; background: var(--input-bg, var(--chip-bg)); color: var(--text-main); font: inherit; }
+.pi2-paraninfo-lista { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 0.8rem; }
+.pi2-paraninfo-resp { border: 1px solid var(--chip-border); border-radius: var(--radius-sm, 10px); padding: 0.75rem 0.9rem; background: var(--chip-bg); }
+.pi2-paraninfo-resp-cab { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.4rem; margin-bottom: 0.5rem; color: var(--text-main); }
+.pi2-paraninfo-resp-cab .pi2-hint:last-child { margin-left: auto; }
+.pi2-paraninfo-resp dl { margin: 0; font-size: 0.84rem; }
+.pi2-paraninfo-resp dt { color: var(--text-dim, var(--text-muted)); font-size: 0.74rem; font-weight: 700; margin-top: 0.45rem; }
+.pi2-paraninfo-resp dd { margin: 0.1rem 0 0; color: var(--text-main); white-space: pre-line; overflow-wrap: anywhere; line-height: 1.45; }
+.pi2-paraninfo-tag { font-size: 0.7rem; padding: 0.05rem 0.4rem; border-radius: 999px; background: rgba(22, 163, 74, 0.15); color: var(--text-main); }
+.pi2-paraninfo-tag.alerta { background: rgba(217, 119, 6, 0.18); }
+.pi2-paraninfo-rodape { font-size: 0.82rem; color: var(--text-muted); margin-top: 0.9rem; line-height: 1.5; }
+.pi2-paraninfo-resp-cab .pi2-hint, .pi2-paraninfo-resp-cab .pi2-paraninfo-tag { font-size: 0.72rem; }

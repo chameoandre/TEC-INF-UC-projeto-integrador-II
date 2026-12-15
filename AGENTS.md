@@ -48,6 +48,7 @@ A segurança está inteira no Apps Script: o navegador nunca escreve na planilha
 | `2026-2/pi2-notas.js` | Painel de notas dos docentes e tela "Minhas notas" dos alunos. Depende de `PI2.interno`, exposto pelo `pi2-live.js`. |
 | `2026-2/pi2-grade.js` | Grade modular de avaliações em 5 blocos ponderados (N1 Projeto, N2 Banca, N3 COTB/JEMS, N4 Pontualidade, N5 Pares), submissão de ID/comprovante JEMS pelos grupos e avaliação sigilosa entre integrantes. Depende de `PI2.interno`. |
 | `2026-2/pi2-apresentacoes.js` | Quadro de inscrição das apresentações finais, no topo da aba Demandas (`#pi2-apresentacoes`). Depende de `PI2.interno` e de `PI2.apresentacoes`, que vem no `GET`. |
+| `2026-2/pi2-paraninfo.js` | Questionário do paraninfo (formatura INF-2024): faixa no topo da aba Projetos (`#pi2-paraninfo`), formulário dos alunos e tela de respostas visível só ao prof. André. Depende de `PI2.interno`. |
 | `2026-2/pi2-live.css` | Estilos das duas camadas acima. Usa as variáveis de tema do `index.html`. |
 | `2026-2/pi2-config.js` | URL da API e ID do cliente OAuth. São valores públicos. |
 | `2026-2/privacidade.html` | Política de privacidade exigida pelo Google para o login. |
@@ -122,6 +123,9 @@ no `sync_sheet.py` e é preservado no navegador por ter `isDomiciliar: true`.
 | `criarDemanda`, `concluirDemanda`, `removerDemanda`, `alterarPrazoDemanda`, `notificarDemanda` | docente (concluir também pelo aluno do grupo) | Gestão de demandas, checkpoints, prorrogação de prazos, reenvio de lembretes e disparo de comunicados por e-mail. |
 | `salvarAvaliacao` | docente | Rubricas formativas e notas pedagógicas por projeto. |
 | `inscreverApresentacao`, `cancelarApresentacao` | integrante do grupo (até o prazo), docente (a qualquer momento) | Vaga na apresentação final (aba `apresentacoes`: uma linha por grupo). Recusa vaga já ocupada, dentro de `comTrava_`. Trocar de vaga libera a anterior. O #11 não ocupa vaga. Datas, prazo e vagas ficam em `APRESENTACOES`, no topo do `Code.gs`. O `GET` devolve `apresentacoes` só com vaga e número do grupo. |
+
+| `meuParaninfo`, `responderParaninfo` | qualquer login que não seja docente, até `PARANINFO.PRAZO` | Questionário do paraninfo (aba privada `paraninfo`, uma linha por e-mail; regravar substitui). `situacao` = `respondeu` ou `prefere_nao`. |
+| `paraninfoRespostas` | só `PARANINFO.LEITORES` (prof. André) | Todas as respostas + alunos ativos da aba `membros` que ainda não responderam. Nunca vai no `GET`. |
 
 Papéis: `docente` (lista `CONFIG.DOCENTES` ou aba `membros`), `aluno` (aba `membros`, situação
 `ativo`, com os números dos projetos). Alunos só alteram os campos de `CAMPOS_ALUNO`.
@@ -235,6 +239,13 @@ no GitHub **não** atualiza o backend.
 - A Action faz commits em `main` duas vezes por dia. **Sempre `git pull --rebase` antes do push.**
 - A pasta fica dentro do Google Drive. Arquivos `Icon` e `.DS_Store` são lixo do macOS e estão no `.gitignore`.
 - Mensagens de commit em português, no padrão `tipo(escopo): descrição` (`feat`, `fix`, `chore`, `docs`).
+
+- **15/12/2026 (Questionário do paraninfo — formatura INF-2024)** — Pedido do prof. André para o discurso de paraninfo e para cartas individuais aos formandos. `apps-script/Code.gs` (`PARANINFO`, `meuParaninfo_`, `responderParaninfo_`, `paraninfoRespostas_`), novo `2026-2/pi2-paraninfo.js?v=1.0`, `pi2-live.css?v=4.3`, `index.html` (`<div id="pi2-paraninfo">` antes do `#pi2-mural-atalho` e nova tag de script) e `scripts/verify_dashboard.js` (novo JS na lista e no invariante).
+  - 5 perguntas curtas e opcionais (sonho; o que diria à família ou a quem te criou e nunca teve coragem; maior medo; o que espera do futuro; pessoa mais importante e por quê), até 600 caracteres cada, e o botão "Não me sinto à vontade para responder". Redação da pergunta 2 trocada de "pai e mãe" para "família, ou a quem te criou" para não excluir quem perdeu um dos pais ou foi criado por outra pessoa.
+  - **Respostas identificadas** (as cartas são individuais), mas **lidas só pelo prof. André** (`PARANINFO.LEITORES`): Karyna e Nauber não veem a faixa nem as respostas. O formulário promete que nada será lido no discurso com o nome do aluno.
+  - Prazo: 16/12/2026 às 23h59 (no servidor, `PARANINFO.PRAZO`; o JS só usa para exibir). Até lá o aluno pode revisar as respostas.
+  - Qualquer conta Google não docente pode responder, mesmo sem vínculo na aba `membros`, para ninguém ficar de fora por causa do e-mail do SIGAA; a tela do professor marca "conta não vinculada".
+  - Tela do professor: contadores, filtro, cartões por aluno, lista de quem preferiu não responder e de quem ainda não respondeu, "Copiar tudo como texto" e "Baixar planilha (.csv)" (gerada no navegador). **Exige colar o `Code.gs` no Apps Script e publicar nova versão.**
 
 - **14/12/2026 (Inclusão manual dos links Pitch e Overleaf do Projeto #11 — Joel)** — Inseridos em `2026-2/pi2-live.js?v=4.7` (`FALLBACK_LINKS_PROJETO`), `scripts/sync_sheet.py` (`FALLBACK_LINKS` e `PROJETO_INDIVIDUAL`), `2026-2/index.html` e `apps-script/Code.gs` (`garantirLinhaProjeto11_`):
   - **Pitch:** `https://youtu.be/xnT7ShkWkms`
@@ -448,6 +459,8 @@ no GitHub **não** atualiza o backend.
 - **03/12/2026** — Banner de convite da INFO24 salvo em `2026-2/banner-apresentacoes-info24-03-e-10-dezembro-2026.png`, gerado com `image_gen`. Datas: 03 e 10/12/2026, quintas-feiras, das 13h30 às 15h20. Prompt preservado no arquivo `2026-2/banner-apresentacoes-info24-prompt.txt`.
 
 ## Pendências
+
+- [ ] **Paraninfo (urgente, prazo 16/12 23h59)**: colar o `Code.gs` de 15/12/2026 no Apps Script e publicar nova versão; avisar a turma (recado no mural ou demanda geral). Depois do prazo e das cartas, retirar a tag `pi2-paraninfo.js` do `index.html` e decidir o destino da aba `paraninfo` (apagar ou guardar fora do Drive compartilhado).
 
 - Renomeação sequencial das seis imagens: concluída.
 
