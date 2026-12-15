@@ -85,9 +85,12 @@
   }
 
   function faixa(icone, titulo, texto, botoes, tipo) {
+    var selo = tipo === 'ok'
+      ? '<span class="pi2-paraninfo-selo ok"><i class="fa-solid fa-check"></i> Formatura INF 2024 · Respondido</span>'
+      : '<span class="pi2-paraninfo-selo"><i class="fa-solid fa-graduation-cap"></i> Formatura INF 2024 · Paraninfo</span>';
     return '<section class="pi2-paraninfo' + (tipo ? ' ' + tipo : '') + '" aria-label="Questionário do paraninfo">' +
       '<div class="pi2-paraninfo-icone"><i class="fa-solid ' + icone + '"></i></div>' +
-      '<div class="pi2-paraninfo-texto"><strong>' + titulo + '</strong><span>' + texto + '</span></div>' +
+      '<div class="pi2-paraninfo-texto">' + selo + '<strong>' + titulo + '</strong><span>' + texto + '</span></div>' +
       '<div class="pi2-paraninfo-acoes">' + botoes + '</div></section>';
   }
 
