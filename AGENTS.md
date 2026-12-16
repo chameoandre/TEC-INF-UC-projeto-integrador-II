@@ -49,6 +49,7 @@ A segurança está inteira no Apps Script: o navegador nunca escreve na planilha
 | `2026-2/pi2-grade.js` | Grade modular de avaliações em 5 blocos ponderados (N1 Projeto, N2 Banca, N3 COTB/JEMS, N4 Pontualidade, N5 Pares), submissão de ID/comprovante JEMS pelos grupos e avaliação sigilosa entre integrantes. Depende de `PI2.interno`. |
 | `2026-2/pi2-apresentacoes.js` | Quadro de inscrição das apresentações finais, no topo da aba Demandas (`#pi2-apresentacoes`). Depende de `PI2.interno` e de `PI2.apresentacoes`, que vem no `GET`. |
 | `2026-2/pi2-paraninfo.js` | Questionário do paraninfo (formatura INF-2024): faixa no topo da aba Projetos (`#pi2-paraninfo`), formulário dos alunos e tela de respostas visível só ao prof. André. Depende de `PI2.interno`. |
+| `formatura/index.html` | Página independente para servidores do IFSC (contas @ifsc.edu.br) deixarem um recado positivo sobre cada formando da INF-2024, usado nas cartas do paraninfo. Usa o login e o `pi2-config.js` do dashboard. Nenhum nome de estudante no arquivo: a lista vem do servidor depois do login. |
 | `2026-2/pi2-live.css` | Estilos das duas camadas acima. Usa as variáveis de tema do `index.html`. |
 | `2026-2/pi2-config.js` | URL da API e ID do cliente OAuth. São valores públicos. |
 | `2026-2/privacidade.html` | Política de privacidade exigida pelo Google para o login. |
@@ -126,6 +127,9 @@ no `sync_sheet.py` e é preservado no navegador por ter `isDomiciliar: true`.
 
 | `meuParaninfo`, `responderParaninfo` | qualquer login que não seja docente, até `PARANINFO.PRAZO` | Questionário do paraninfo (aba privada `paraninfo`, uma linha por e-mail; regravar substitui). `situacao` = `respondeu` ou `prefere_nao`. |
 | `paraninfoRespostas` | só `PARANINFO.LEITORES` (prof. André) | Todas as respostas + alunos ativos da aba `membros` que ainda não responderam. Nunca vai no `GET`. |
+
+| `servidoresInicio`, `salvarRelatoServidor` | contas `@ifsc.edu.br` (servidores) e `CONFIG.DOCENTES`, até `SERVIDORES.PRAZO` | Lista de formandos (aba privada `formandos`), os próprios recados e gravação/edição de um recado por formando (aba `servidores_relatos`; texto vazio remove). Contas `@aluno.ifsc.edu.br` são recusadas. |
+| `relatosServidores` | só `PARANINFO.LEITORES` | Todos os recados, com autoria e vínculo. Nunca vai no `GET`. |
 
 Papéis: `docente` (lista `CONFIG.DOCENTES` ou aba `membros`), `aluno` (aba `membros`, situação
 `ativo`, com os números dos projetos). Alunos só alteram os campos de `CAMPOS_ALUNO`.
@@ -239,6 +243,12 @@ no GitHub **não** atualiza o backend.
 - A Action faz commits em `main` duas vezes por dia. **Sempre `git pull --rebase` antes do push.**
 - A pasta fica dentro do Google Drive. Arquivos `Icon` e `.DS_Store` são lixo do macOS e estão no `.gitignore`.
 - Mensagens de commit em português, no padrão `tipo(escopo): descrição` (`feat`, `fix`, `chore`, `docs`).
+
+- **15/12/2026 (Recados dos servidores para as cartas aos formandos)** — Nova página `formatura/index.html` (fora de `2026-2/`, por decisão do docente: pasta à parte no mesmo repositório) e ações `servidoresInicio`, `salvarRelatoServidor` e `relatosServidores` no `apps-script/Code.gs` (bloco `SERVIDORES`).
+  - Professores e técnicos administrativos entram com a conta `@ifsc.edu.br` e deixam um ponto positivo ou característica marcante de quantos formandos quiserem (até 600 caracteres cada), com um campo opcional de vínculo (disciplina ou setor). Podem editar até o prazo, 17/12/2026 às 12h (formatura em 18/12).
+  - A lista dos 33 formandos fica na aba privada `formandos` da planilha de controle (criada em 15/12) e só é entregue a servidores logados: o repositório não tem nomes.
+  - Na carta, o recado é anônimo; o prof. André vê a autoria (botão "Ver todos os recados", só para `PARANINFO.LEITORES`).
+  - Testes: lógica do backend executada em Node com planilha simulada (14 verificações) e página em Chrome headless com API simulada (16 verificações, inclusive 390 px). **Exige colar o `Code.gs` no Apps Script e publicar nova versão.**
 
 - **15/12/2026 (Questionário do paraninfo — formatura INF-2024)** — Pedido do prof. André para o discurso de paraninfo e para cartas individuais aos formandos. `apps-script/Code.gs` (`PARANINFO`, `meuParaninfo_`, `responderParaninfo_`, `paraninfoRespostas_`), novo `2026-2/pi2-paraninfo.js?v=1.0`, `pi2-live.css?v=4.3`, `index.html` (`<div id="pi2-paraninfo">` antes do `#pi2-mural-atalho` e nova tag de script) e `scripts/verify_dashboard.js` (novo JS na lista e no invariante).
   - 5 perguntas curtas e opcionais (sonho; o que diria à família ou a quem te criou e nunca teve coragem; maior medo; o que espera do futuro; pessoa mais importante e por quê), até 600 caracteres cada, e o botão "Não me sinto à vontade para responder". Redação da pergunta 2 trocada de "pai e mãe" para "família, ou a quem te criou" para não excluir quem perdeu um dos pais ou foi criado por outra pessoa.
@@ -459,6 +469,9 @@ no GitHub **não** atualiza o backend.
 - **03/12/2026** — Banner de convite da INFO24 salvo em `2026-2/banner-apresentacoes-info24-03-e-10-dezembro-2026.png`, gerado com `image_gen`. Datas: 03 e 10/12/2026, quintas-feiras, das 13h30 às 15h20. Prompt preservado no arquivo `2026-2/banner-apresentacoes-info24-prompt.txt`.
 
 ## Pendências
+
+- [ ] **Recados dos servidores (prazo 17/12 12h)**: republicar o `Code.gs` de 15/12 e divulgar o link `https://chameoandre.github.io/TEC-INF-UC-projeto-integrador-II/formatura/`. Depois da formatura, retirar a pasta `formatura/` e decidir o destino das abas `formandos` e `servidores_relatos`.
+- [ ] **Privacidade (urgente)**: desde o commit `aa11e2a` (19/10/2026) a função `importarTurmaSIGAA` do `apps-script/Code.gs` traz nome completo e e-mail dos 33 estudantes (vários de familiares; há menores), num repositório público, contrariando a regra 4. Remover a lista do arquivo e avaliar limpar o histórico do git.
 
 - [ ] **Paraninfo (urgente, prazo 16/12 23h59)**: colar o `Code.gs` de 15/12/2026 no Apps Script e publicar nova versão; avisar a turma (recado no mural ou demanda geral). Depois do prazo e das cartas, retirar a tag `pi2-paraninfo.js` do `index.html` e decidir o destino da aba `paraninfo` (apagar ou guardar fora do Drive compartilhado).
 

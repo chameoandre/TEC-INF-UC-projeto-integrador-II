@@ -204,7 +204,10 @@ function doPost(e) {
       paresPainelDocente: paresPainelDocente_,
       meuParaninfo: meuParaninfo_,
       responderParaninfo: responderParaninfo_,
-      paraninfoRespostas: paraninfoRespostas_
+      paraninfoRespostas: paraninfoRespostas_,
+      servidoresInicio: servidoresInicio_,
+      salvarRelatoServidor: salvarRelatoServidor_,
+      relatosServidores: relatosServidores_
     };
     var fn = acoes[req.acao];
     if (!fn) throw new Error('Ação desconhecida.');
@@ -894,6 +897,105 @@ function paraninfoRespostas_(usuario) {
         return r;
       }),
       pendentes: pendentes
+    }
+  };
+}
+
+// ============================ RELATOS DOS SERVIDORES (cartas aos formandos INF-2024) ============================
+// Página /formatura/: professores e técnicos administrativos (contas @ifsc.edu.br) deixam um ponto
+// positivo ou uma característica marcante de cada formando. A lista de nomes vem da aba privada
+// "formandos" e só é entregue a servidores logados; os relatos ficam na aba privada
+// "servidores_relatos". Só PARANINFO.LEITORES (prof. André) leem todos, com a autoria.
+var SERVIDORES = {
+  PRAZO: '2026-12-17T12:00:00-03:00',
+  MAX_TEXTO: 600,
+  MAX_RELATOS_POR_PESSOA: 120
+};
+var CAB_RELATOS = ['id', 'data', 'atualizado_em', 'email', 'nome', 'vinculo', 'aluno_id', 'aluno_nome', 'texto', 'removido'];
+
+function relatosAbertos_() { return Date.now() <= new Date(SERVIDORES.PRAZO).getTime(); }
+
+function ehServidor_(usuario) {
+  var email = String(usuario.email || '').toLowerCase();
+  return /@ifsc\.edu\.br$/.test(email) || CONFIG.DOCENTES.indexOf(email) >= 0;
+}
+
+function exigirServidor_(usuario) {
+  if (!ehServidor_(usuario)) throw new Error('Esta página é para servidores do IFSC. Entre com a sua conta institucional @ifsc.edu.br.');
+}
+
+function lerFormandos_() {
+  var aba = controle_().getSheetByName('formandos');
+  if (!aba) throw new Error('A lista de formandos ainda não foi cadastrada (aba "formandos" da planilha de controle).');
+  return lerAba_(aba).filter(function (l) { return l.id && l.nome; })
+    .map(function (l) { return { id: String(l.id).trim(), nome: String(l.nome).trim(), projeto: Number(l.projeto) || null }; });
+}
+
+function lerRelatos_() {
+  return lerAba_(abaNotas_('servidores_relatos', CAB_RELATOS)).map(function (l, i) {
+    l.linha = i + 2; l.email = String(l.email || '').toLowerCase().trim(); return l;
+  }).filter(function (l) { return l.id && l.removido !== 'sim'; });
+}
+
+function meusRelatos_(usuario) {
+  return lerRelatos_().filter(function (l) { return l.email === usuario.email; })
+    .map(function (l) { return { id: l.id, aluno: l.aluno_id, texto: l.texto, vinculo: l.vinculo, atualizadoEm: l.atualizado_em }; });
+}
+
+function titulosProjetos_() {
+  var t = {};
+  try { lerProjetos_().projetos.forEach(function (p) { t[String(p.id)] = p.title; }); } catch (e) {}
+  return t;
+}
+
+/** Servidor: lista de formandos, os próprios relatos e o prazo. */
+function servidoresInicio_(usuario) {
+  exigirServidor_(usuario);
+  return {
+    servidores: {
+      prazo: SERVIDORES.PRAZO, aberto: relatosAbertos_(), leitor: ehLeitorParaninfo_(usuario),
+      formandos: lerFormandos_(), projetos: titulosProjetos_(), meus: meusRelatos_(usuario)
+    }
+  };
+}
+
+/** Servidor: cria ou edita o próprio relato sobre um formando (texto vazio remove). */
+function salvarRelatoServidor_(usuario, req) {
+  exigirServidor_(usuario);
+  if (!relatosAbertos_()) throw new Error('O prazo para os relatos terminou. Se ainda quiser contribuir, fale com o prof. André.');
+  var aluno = lerFormandos_().filter(function (f) { return f.id === String(req.aluno || ''); })[0];
+  if (!aluno) throw new Error('Formando não encontrado.');
+  var texto = texto_(req.texto, SERVIDORES.MAX_TEXTO);
+  var vinculo = texto_(req.vinculo, 120);
+  return comTrava_(function () {
+    var aba = abaNotas_('servidores_relatos', CAB_RELATOS);
+    var todos = lerRelatos_();
+    var meu = todos.filter(function (l) { return l.email === usuario.email && l.aluno_id === aluno.id; })[0];
+    var agora = new Date().toISOString();
+    if (!texto) {
+      if (meu) aba.getRange(meu.linha, CAB_RELATOS.indexOf('removido') + 1).setValue('sim');
+    } else if (meu) {
+      aba.getRange(meu.linha, 1, 1, CAB_RELATOS.length).setValues([[meu.id, meu.data, agora, usuario.email, seguro_(usuario.nome),
+        seguro_(vinculo), aluno.id, seguro_(aluno.nome), seguro_(texto), '']]);
+    } else {
+      if (todos.filter(function (l) { return l.email === usuario.email; }).length >= SERVIDORES.MAX_RELATOS_POR_PESSOA) {
+        throw new Error('Limite de relatos atingido.');
+      }
+      aba.appendRow([novoId_(), agora, agora, usuario.email, seguro_(usuario.nome), seguro_(vinculo), aluno.id, seguro_(aluno.nome), seguro_(texto), '']);
+    }
+    return { servidores: { meus: meusRelatos_(usuario) } };
+  });
+}
+
+/** Só o prof. André: todos os relatos, com autoria. */
+function relatosServidores_(usuario) {
+  if (!ehLeitorParaninfo_(usuario)) throw new Error('Os relatos são reservados ao prof. André.');
+  return {
+    servidores: {
+      prazo: SERVIDORES.PRAZO, aberto: relatosAbertos_(), formandos: lerFormandos_(),
+      relatos: lerRelatos_().map(function (l) {
+        return { aluno: l.aluno_id, alunoNome: l.aluno_nome, texto: l.texto, autor: l.nome, email: l.email, vinculo: l.vinculo, atualizadoEm: l.atualizado_em };
+      })
     }
   };
 }
